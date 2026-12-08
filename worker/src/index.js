@@ -1,0 +1,488 @@
+/**
+ * MH CMS — Cloudflare Worker
+ * - ورود/تغییر رمز ادمین با هش واقعی سمت سرور (ذخیره در KV، ماندگار بین دستگاه‌ها)
+ * - انتشار مقاله: کامیت خودکار index.html و articles.html روی GitHub (GitHub Pages خودش بیلد می‌شود)
+ * - آپلود تصویر گالری: data URL به فایل images/upload-*.jpg در ریپو تبدیل می‌شود
+ *
+ * Secrets / Variables لازم:
+ *   GH_TOKEN        (secret) توکن fine-grained با دسترسی Contents: Read and write روی همین ریپو
+ *   SESSION_SECRET  (secret) یک رشتهٔ تصادفی بلند برای امضای نشست
+ *   ADMIN_USER      (var)    نام کاربری اولیه (فقط بار اول)
+ *   ADMIN_PASS      (var)    رمز اولیه (فقط بار اول؛ بعد از اولین ورود از پنل عوض کنید)
+ * Bindings:
+ *   ARTICLES_KV     (KV namespace)
+ */
+
+const OWNER = "morteza-hatami";
+const REPO = "morteza-hatami-site";
+const BRANCH = "main";
+
+const ALLOWED_ORIGINS = [
+  "https://mortezahatami.ir",
+  "https://www.mortezahatami.ir",
+  "https://morteza-hatami.github.io",
+  "http://127.0.0.1:8322",
+  "http://localhost:8322",
+];
+
+const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
+const MAX_FAILED_ATTEMPTS = 8;
+const LOCK_MS = 15 * 60 * 1000;
+const MAX_ARTICLES = 300;
+
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+/* ------------------------------ helpers ------------------------------ */
+
+function corsHeaders(origin) {
+  return {
+    "access-control-allow-origin": origin,
+    "access-control-allow-headers": "content-type, authorization",
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-max-age": "86400",
+    vary: "Origin",
+  };
+}
+
+function json(data, status, origin) {
+  return new Response(JSON.stringify(data), {
+    status: status || 200,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      ...corsHeaders(origin),
+    },
+  });
+}
+
+function httpError(status, code) {
+  const err = new Error(code);
+  err.status = status;
+  err.code = code;
+  return err;
+}
+
+function b64urlFromBytes(bytes) {
+  let bin = "";
+  for (const b of new Uint8Array(bytes)) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function bytesFromB64url(value) {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+  const bin = atob(padded);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+function b64encodeUtf8(str) {
+  const bytes = enc.encode(str);
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+function b64FromBytes(bytes) {
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+function b64decodeUtf8(value) {
+  const bin = atob(String(value || "").replace(/\s/g, ""));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+  return dec.decode(bytes);
+}
+
+function randomHex(byteLength) {
+  const bytes = new Uint8Array(byteLength);
+  crypto.getRandomValues(bytes);
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function timingSafeEqual(a, b) {
+  const left = String(a || "");
+  const right = String(b || "");
+  if (left.length !== right.length) return false;
+  let diff = 0;
+  for (let i = 0; i < left.length; i += 1) diff |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  return diff === 0;
+}
+
+async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest("SHA-256", enc.encode(value));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function hmacB64url(secret, data) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  return b64urlFromBytes(await crypto.subtle.sign("HMAC", key, enc.encode(data)));
+}
+
+/* --------------------------- credentials ---------------------------- */
+
+function hashCredential(salt, username, password) {
+  return sha256Hex(`${salt}:${username}:${password}`);
+}
+
+async function loadCredential(env) {
+  const raw = await env.ARTICLES_KV.get("admin_cred");
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.username && parsed.salt && parsed.hash) return parsed;
+    } catch (e) {}
+  }
+  const username = env.ADMIN_USER || "";
+  const password = env.ADMIN_PASS || "";
+  if (!username || !password) return null;
+  const salt = randomHex(16);
+  const credential = { username, salt, hash: await hashCredential(salt, username, password) };
+  await env.ARTICLES_KV.put("admin_cred", JSON.stringify(credential));
+  return credential;
+}
+
+async function saveCredential(env, username, password) {
+  const salt = randomHex(16);
+  const credential = { username, salt, hash: await hashCredential(salt, username, password) };
+  await env.ARTICLES_KV.put("admin_cred", JSON.stringify(credential));
+  return credential;
+}
+
+function validatePassword(password) {
+  const value = String(password || "");
+  if (value.length < 8) return "رمز عبور باید حداقل ۸ کاراکتر باشد.";
+  if (!/[A-Za-z]/.test(value) || !/[0-9]/.test(value)) {
+    return "رمز عبور باید ترکیبی از حرف و رقم باشد.";
+  }
+  return null;
+}
+
+function validateUsername(username) {
+  const value = String(username || "").trim();
+  if (value.length < 3 || value.length > 40) return "نام کاربری باید بین ۳ تا ۴۰ کاراکتر باشد.";
+  if (!/^[A-Za-z0-9_.@-]+$/.test(value)) return "نام کاربری فقط می‌تواند شامل حروف، رقم و _ . @ - باشد.";
+  return null;
+}
+
+async function makeSessionToken(env, username) {
+  const payload = b64urlFromBytes(
+    enc.encode(JSON.stringify({ u: username, exp: Date.now() + SESSION_TTL_MS }))
+  );
+  return `${payload}.${await hmacB64url(env.SESSION_SECRET, payload)}`;
+}
+
+async function readSession(env, request) {
+  const header = request.headers.get("authorization") || "";
+  const token = header.replace(/^Bearer\s+/i, "").trim();
+  if (!token || token.indexOf(".") === -1) return null;
+  const [payload, signature] = token.split(".");
+  if (!payload || !signature) return null;
+  const expected = await hmacB64url(env.SESSION_SECRET, payload);
+  if (!timingSafeEqual(signature, expected)) return null;
+  try {
+    const data = JSON.parse(dec.decode(bytesFromB64url(payload)));
+    if (!data || typeof data.exp !== "number" || data.exp < Date.now()) return null;
+    return data;
+  } catch (e) {
+    return null;
+  }
+}
+
+/* ---------------------------- rate limit ---------------------------- */
+
+async function readAttempts(env, ip) {
+  const raw = await env.ARTICLES_KV.get(`rl:${ip}`);
+  if (!raw) return { count: 0, until: 0 };
+  try {
+    const parsed = JSON.parse(raw);
+    return { count: Number(parsed.count) || 0, until: Number(parsed.until) || 0 };
+  } catch (e) {
+    return { count: 0, until: 0 };
+  }
+}
+
+async function writeAttempts(env, ip, state) {
+  await env.ARTICLES_KV.put(`rl:${ip}`, JSON.stringify(state), { expirationTtl: 3600 });
+}
+
+/* ------------------------- GitHub publishing ------------------------ */
+
+function githubHeaders(env) {
+  return {
+    authorization: `Bearer ${env.GH_TOKEN}`,
+    accept: "application/vnd.github+json",
+    "user-agent": "mh-cms-worker",
+    "x-github-api-version": "2022-11-28",
+  };
+}
+
+async function getRepoFile(env, path) {
+  const res = await fetch(
+    `https://api.github.com/repos/${OWNER}/${REPO}/contents/${encodeURI(path)}?ref=${BRANCH}`,
+    { headers: githubHeaders(env) }
+  );
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    const detail = await res.text();
+    throw httpError(502, `github_read_failed_${res.status}:${detail.slice(0, 160)}`);
+  }
+  const payload = await res.json();
+  return { sha: payload.sha, text: b64decodeUtf8(payload.content) };
+}
+
+async function putRepoFile(env, path, text, message) {
+  const current = await getRepoFile(env, path);
+  const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${encodeURI(path)}`, {
+    method: "PUT",
+    headers: { ...githubHeaders(env), "content-type": "application/json" },
+    body: JSON.stringify({
+      message,
+      content: b64encodeUtf8(text),
+      branch: BRANCH,
+      ...(current ? { sha: current.sha } : {}),
+    }),
+  });
+  if (!res.ok) {
+    const detail = await res.text();
+    throw httpError(502, `github_write_failed_${res.status}:${detail.slice(0, 160)}`);
+  }
+  return res.json();
+}
+
+async function commitDataImage(env, dataUrl) {
+  const match = /^data:image\/(jpeg|jpg|png|webp);base64,(.+)$/i.exec(dataUrl);
+  if (!match) return "images/img-09.jpg";
+  const ext = match[1].toLowerCase() === "jpg" ? "jpeg" : match[1].toLowerCase();
+  const bytes = bytesFromB64url(match[2].replace(/\+/g, "-").replace(/\//g, "_"));
+  if (bytes.length > 6 * 1024 * 1024) throw httpError(413, "image_too_large");
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const name = [...new Uint8Array(digest)].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
+  const path = `images/upload-${name}.${ext}`;
+  const existing = await getRepoFile(env, path);
+  if (existing) return path;
+  const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${encodeURI(path)}`, {
+    method: "PUT",
+    headers: { ...githubHeaders(env), "content-type": "application/json" },
+    body: JSON.stringify({
+      message: `add gallery image ${name}`,
+      content: b64FromBytes(bytes),
+      branch: BRANCH,
+    }),
+  });
+  if (!res.ok) {
+    const detail = await res.text();
+    throw httpError(502, `github_image_failed_${res.status}:${detail.slice(0, 160)}`);
+  }
+  return path;
+}
+
+function replaceDefaultArticles(html, jsonText) {
+  const marker = "const DEFAULT_ARTICLES";
+  const at = html.indexOf(marker);
+  if (at === -1) throw httpError(500, "articles_marker_missing");
+  const open = html.indexOf("[", at);
+  if (open === -1) throw httpError(500, "articles_array_missing");
+  let depth = 0;
+  let inString = null;
+  let escaped = false;
+  let end = -1;
+  for (let i = open; i < html.length; i += 1) {
+    const ch = html[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === inString) inString = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      inString = ch;
+      continue;
+    }
+    if (ch === "[") depth += 1;
+    else if (ch === "]") {
+      depth -= 1;
+      if (depth === 0) {
+        end = i;
+        break;
+      }
+    }
+  }
+  if (end === -1) throw httpError(500, "articles_array_unbalanced");
+  return html.slice(0, open) + jsonText + html.slice(end + 1);
+}
+
+async function normalizeArticle(env, art) {
+  const source = art && typeof art === "object" ? art : {};
+  const image = String(source.image || "images/img-09.jpg");
+  return {
+    id: String(source.id || `art-${Date.now()}`).slice(0, 80),
+    title: String(source.title || "").slice(0, 300),
+    slug: String(source.slug || "").slice(0, 140),
+    category: String(source.category || "").slice(0, 80),
+    keywords: Array.isArray(source.keywords)
+      ? source.keywords.map((k) => String(k).slice(0, 60)).slice(0, 20)
+      : [],
+    metaDescription: String(source.metaDescription || "").slice(0, 400),
+    image: image.startsWith("data:image/") ? await commitDataImage(env, image) : image.slice(0, 300),
+    date: String(source.date || "").slice(0, 40),
+    publishedAt: Number(source.publishedAt) || Date.now(),
+    readTime: String(source.readTime || "").slice(0, 40),
+    content: String(source.content || "").slice(0, 80000),
+  };
+}
+
+/* ------------------------------ routes ------------------------------ */
+
+async function handleLogin(env, body, ip, origin) {
+  const state = await readAttempts(env, ip);
+  if (state.until && Date.now() < state.until) {
+    const seconds = Math.ceil((state.until - Date.now()) / 1000);
+    return json({ error: "locked", seconds }, 429, origin);
+  }
+
+  const credential = await loadCredential(env);
+  if (!credential) return json({ error: "not_configured" }, 500, origin);
+
+  const username = String(body.username || "").trim();
+  const password = String(body.password || "");
+  const entered = await hashCredential(credential.salt, username, password);
+
+  if (timingSafeEqual(entered, credential.hash)) {
+    await writeAttempts(env, ip, { count: 0, until: 0 });
+    const token = await makeSessionToken(env, credential.username);
+    return json({ ok: true, token, username: credential.username, expiresInMs: SESSION_TTL_MS }, 200, origin);
+  }
+
+  const count = state.count + 1;
+  const until = count >= MAX_FAILED_ATTEMPTS ? Date.now() + LOCK_MS : 0;
+  await writeAttempts(env, ip, { count: until ? 0 : count, until });
+  return json({ error: "bad_credentials", attemptsLeft: Math.max(0, MAX_FAILED_ATTEMPTS - count) }, 401, origin);
+}
+
+async function handleChangeCredential(env, body, origin) {
+  const username = String(body.username || "").trim();
+  const password = String(body.password || "");
+  const usernameError = validateUsername(username);
+  if (usernameError) return json({ error: "invalid_username", message: usernameError }, 400, origin);
+  const passwordError = validatePassword(password);
+  if (passwordError) return json({ error: "invalid_password", message: passwordError }, 400, origin);
+  await saveCredential(env, username, password);
+  const token = await makeSessionToken(env, username);
+  return json({ ok: true, token, username }, 200, origin);
+}
+
+async function handlePublish(env, body, origin) {
+  const articles = body.articles;
+  if (!Array.isArray(articles) || articles.length === 0) {
+    return json({ error: "articles_required" }, 400, origin);
+  }
+  if (articles.length > MAX_ARTICLES) return json({ error: "too_many_articles" }, 413, origin);
+
+  const prepared = [];
+  for (const art of articles) prepared.push(await normalizeArticle(env, art));
+
+  const serialized = JSON.stringify(prepared, null, 2);
+  const rev = `pub-${Date.now().toString(36)}`;
+  const committed = [];
+
+  for (const path of ["index.html", "articles.html"]) {
+    const current = await getRepoFile(env, path);
+    if (!current) continue;
+    let html = replaceDefaultArticles(current.text, serialized);
+    html = html.replace(/const STORAGE_KEY_IMG_REV = "[^"]*";/, `const STORAGE_KEY_IMG_REV = "${rev}";`);
+    await putRepoFile(env, path, html, `publish ${prepared.length} articles (${path})`);
+    committed.push(path);
+  }
+
+  await env.ARTICLES_KV.put("articles_snapshot", serialized);
+  return json({ ok: true, count: prepared.length, files: committed, rev }, 200, origin);
+}
+
+async function handleArticles(env, origin) {
+  const raw = await env.ARTICLES_KV.get("articles_snapshot");
+  if (!raw) return json({ articles: [] }, 200, origin);
+  let articles = [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) articles = parsed;
+  } catch (e) {}
+  return new Response(JSON.stringify({ articles }), {
+    status: 200,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "public, max-age=60",
+      ...corsHeaders(origin),
+    },
+  });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const origin = request.headers.get("origin") || "";
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders(origin) });
+    }
+
+    if (origin && !ALLOWED_ORIGINS.includes(origin)) {
+      return new Response(JSON.stringify({ error: "origin_not_allowed" }), {
+        status: 403,
+        headers: { "content-type": "application/json; charset=utf-8" },
+      });
+    }
+
+    const ip = request.headers.get("cf-connecting-ip") || "local";
+
+    try {
+      if (url.pathname === "/api/health") {
+        return json({ ok: true, time: new Date().toISOString() }, 200, origin);
+      }
+
+      if (url.pathname === "/api/login" && request.method === "POST") {
+        return await handleLogin(env, await request.json(), ip, origin);
+      }
+
+      if (url.pathname === "/api/articles" && request.method === "GET") {
+        return await handleArticles(env, origin);
+      }
+
+      const session = await readSession(env, request);
+      const needsAuth =
+        url.pathname === "/api/publish" || url.pathname === "/api/credential";
+      if (needsAuth && !session) {
+        return json({ error: "unauthorized" }, 401, origin);
+      }
+
+      if (url.pathname === "/api/credential" && request.method === "POST") {
+        return await handleChangeCredential(env, await request.json(), origin);
+      }
+
+      if (url.pathname === "/api/publish" && request.method === "POST") {
+        return await handlePublish(env, await request.json(), origin);
+      }
+
+      return json({ error: "not_found" }, 404, origin);
+    } catch (error) {
+      const status = error && error.status ? error.status : 500;
+      return json({ error: "server_error", message: String((error && error.message) || error) }, status, origin);
+    }
+  },
+};

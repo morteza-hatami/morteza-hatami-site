@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مقالات و دانشنامه | مرتضی حاتمی</title>
+  <meta name="description" content="آرشیو کامل مقالات و دانشنامه تخصصی مرتضی حاتمی، کارشناس رسمی صنایع چوب و کاغذ؛ ارزیابی کیفیت، استانداردها، ارزش‌گذاری و قوانین کارشناسی." />
+  <meta name="robots" content="index, follow" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'self';" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --forest-darkest: #16271A;
+      --forest-dark: #182A1E;
+      --forest-mid: #243926;
+      --gold: #D4B475;
+      --gold-dark: #B99754;
+      --cream-bg: #F6F1EA;
+      --card-bg: #EFE9DF;
+      --text-main: #1C2E20;
+      --text-muted: #58635A;
+      --border-soft: #E2D9CB;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+      background-color: var(--cream-bg);
+      color: var(--text-main);
+      line-height: 1.75;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0.025;
+      background-image: radial-gradient(#182A1E 0.75px, transparent 0.75px);
+      background-size: 16px 16px;
+    }
+
+    .container { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+
+    .page-header {
+      background: var(--forest-darkest);
+      border-bottom: 2px solid var(--gold);
+      color: #FFFFFF;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      min-height: 72px;
+      padding: 12px 20px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: #FFFFFF;
+      min-width: 0;
+    }
+
+    .brand-text { display: flex; flex-direction: column; min-width: 0; }
+    .brand-title-fa { font-size: 1.06rem; font-weight: 800; }
+    .brand-sub { font-size: 0.72rem; color: var(--gold); font-weight: 600; }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--gold);
+      font-size: 0.84rem;
+      font-weight: 700;
+      text-decoration: none;
+      border: 1px solid rgba(212, 180, 117, 0.45);
+      border-radius: 999px;
+      padding: 6px 14px;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .back-link:hover { background: rgba(212, 180, 117, 0.14); }
+
+    .page-hero {
+      padding: 44px 0 28px;
+      text-align: center;
+    }
+
+    .page-hero .eyebrow {
+      display: inline-block;
+      background: var(--card-bg);
+      border: 1px solid var(--border-soft);
+      color: var(--forest-dark);
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 4px 14px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .page-hero h1 {
+      font-size: 1.9rem;
+      font-weight: 900;
+      color: var(--forest-dark);
+      margin-bottom: 8px;
+    }
+
+    .page-hero p {
+      max-width: 620px;
+      margin: 0 auto;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .page-hero .rule {
+      width: 78px;
+      height: 3px;
+      border-radius: 999px;
+      background: var(--gold);
+      margin: 16px auto 0;
+    }
+
+    .search-row {
+      display: flex;
+      justify-content: center;
+      margin: -8px 0 26px;
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+      width: 100%;
+      max-width: 460px;
+    }
+
+    .search-box svg {
+      position: absolute;
+      right: 15px;
+      color: #8A938B;
+      pointer-events: none;
+    }
+
+    .search-box input {
+      width: 100%;
+      font-family: inherit;
+      font-size: 0.88rem;
+      color: var(--text-main);
+      background: #FFFFFF;
+      border: 1px solid var(--border-soft);
+      border-radius: 999px;
+      padding: 11px 44px 11px 18px;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .search-box input:focus {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px rgba(212, 180, 117, 0.22);
+    }
+
+    .articles-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      padding-bottom: 56px;
+    }
+
+    .article-card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      text-decoration: none;
+      color: inherit;
+      box-shadow: 0 6px 18px rgba(24, 42, 30, 0.05);
+      transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .article-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 14px 28px rgba(24, 42, 30, 0.11);
+      border-color: var(--gold);
+    }
+
+    .article-thumb { height: 180px; overflow: hidden; position: relative; background: #DDD3C4; }
+    .article-thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s ease; }
+    .article-card:hover .article-thumb img { transform: scale(1.06); }
+
+    .article-seo-badge {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(22, 39, 26, 0.85);
+      color: var(--gold);
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+
+    .article-body {
+      padding: 16px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .article-title {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--forest-dark);
+      line-height: 1.6;
+    }
+
+    .article-excerpt {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      line-height: 1.8;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .article-meta-mini {
+      font-size: 0.74rem;
+      color: #6B756C;
+      border-top: 1px solid var(--border-soft);
+      padding-top: 8px;
+      margin-top: auto;
+    }
+
+    .empty-note {
+      grid-column: 1 / -1;
+      text-align: center;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      padding: 30px 0;
+    }
+
+    .page-footer {
+      background: var(--forest-darkest);
+      color: #D7DDD8;
+      border-top: 2px solid var(--gold);
+      padding: 22px 0;
+      font-size: 0.82rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .footer-inner a { color: var(--gold); text-decoration: none; font-weight: 700; }
+
+    @media (max-width: 1024px) {
+      .articles-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-width: 640px) {
+      .articles-grid { grid-template-columns: 1fr; }
+      .page-hero { padding: 30px 0 22px; }
+      .page-hero h1 { font-size: 1.5rem; }
+      .header-inner { min-height: 64px; padding: 10px 16px; }
+      .brand-title-fa { font-size: 0.96rem; }
+    }
+  </style>
+</head>
+<body>
+  <header class="page-header">
+    <div class="container header-inner">
+      <a href="index.html" class="brand">
+        <svg width="42" height="42" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <circle cx="32" cy="32" r="24" fill="#263B2B" stroke="#D4B475" stroke-width="2.5"/>
+          <circle cx="32" cy="32" r="18" stroke="#D4B475" stroke-width="1.3" stroke-dasharray="6 3"/>
+          <circle cx="32" cy="32" r="12" stroke="#B99754" stroke-width="1.2"/>
+          <circle cx="32" cy="32" r="5" fill="#D4B475"/>
+          <path d="M47 22C53 16 60 17 61 17C61 23 56 29 49 29C47 29 46 25 47 22Z" fill="#4A8B53"/>
+        </svg>
+        <span class="brand-text">
+          <span class="brand-title-fa">مرتضی حاتمی</span>
+          <span class="brand-sub">کارشناس رسمی صنایع چوب و کاغذ</span>
+        </span>
+      </a>
+      <a href="index.html" class="back-link">بازگشت به صفحه اصلی</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <span class="eyebrow">آرشیو تخصصی</span>
+        <h1>مقالات و دانشنامه</h1>
+        <p>همه مقالات منتشرشده در حوزه صنایع چوب، کاغذ، ورق‌های چوبی و قوانین کارشناسی در یک صفحه.</p>
+        <div class="rule"></div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="search-row">
+        <div class="search-box">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="search" id="articleSearchInput" placeholder="جستجو در مقالات: MDF، رطوبت چوب، گرماژ کاغذ..." aria-label="جستجو در مقالات" autocomplete="off" />
+        </div>
+      </div>
+      <div class="articles-grid" id="articlesGrid"></div>
+    </div>
+  </main>
+
+  <footer class="page-footer">
+    <div class="container footer-inner">
+      <span>تمامی حقوق مادی و معنوی این وبسایت متعلق به مرتضی حاتمی می‌باشد.</span>
+      <a href="index.html#contact">تماس با کارشناس</a>
+    </div>
+  </footer>
+
+  <script>
+    const DEFAULT_ARTICLES = [
+      {
+        "id": "art-mdf-hdf-neopan",
+        "title": "تفاوت MDF، HDF و نئوپان؛ کدام ورق برای کدام کاربرد؟",
+        "slug": "tfavt-mdf-hdf-v-nyvpan-kdam-vrgh-bray-kdam-karbrd",
+        "category": "ورق‌های چوبی (MDF و نئوپان)",
+        "keywords": [
+          "تفاوت MDF و نئوپان",
+          "ورق HDF",
+          "دانسیته ورق چوبی",
+          "کارشناسی ورق MDF",
+          "خرید نئوپان"
+        ],
+        "metaDescription": "مقایسه فنی MDF، HDF و نئوپان از نظر دانسیته، تورم ضخامت، پیچ‌خوردگی و ماشین‌کاری؛ راهنمای انتخاب ورق درست برای کابینت، دیوارپوش و مبلمان.",
+        "image": "images/img-10.jpg",
+        "date": "۱۴۰۵/۰۹/۱۷",
+        "publishedAt": 1796724000000,
+        "readTime": "2 دقیقه مطالعه",
+        "content": "MDF، HDF و نئوپان سه ورق پرکاربرد در صنعت مبلمان و ساختمان هستند که ظاهر یکسانی دارند اما رفتار فنی کاملاً متفاوتی از خود نشان می‌دهند. انتخاب اشتباه بین این سه، معمولاً در سال دوم بهره‌برداری خودش را با تورم لبه‌ها، شل شدن پیچ یا افتادگی طبقات نشان می‌دهد.\n\n## ساختار و دانسیته؛ ریشه تفاوت‌ها\nنئوپان از خرده‌چوب و تراشه‌های درشت با چسب اوره‌فرمالدهید ساخته می‌شود و به همین دلیل دانسیته پایین‌تر و سطح ناهمگن‌تری دارد. MDF از الیاف ریز آسیاب‌شده با دانسیته حدود ۷۰۰ تا ۸۰۰ کیلوگرم بر مترمکعب تولید می‌شود و بافت یکنواخت آن اجازه می‌دهد لبه‌ها تمیز ماشین‌کاری و رنگ شوند. HDF همان خانواده الیافی است اما با دانسیته بالاتر از ۸۰۰ کیلوگرم بر مترمکعب و فشار پرس بیشتر، که سختی سطح و مقاومت به سایش را به‌طور محسوس بالا می‌برد.\n\n## رفتار در برابر رطوبت و تورم ضخامت\nهیچ‌یک از این سه ورق ضدآب نیست؛ تفاوت در سرعت و میزان تورم است. نئوپان در تماس با آب سریع‌تر و بیشترین تورم ضخامت را تجربه می‌کند و پس از خشک شدن نیز ضخامت اولیه خود را بازنمی‌گرداند. MDF با چسب مقاوم به رطوبت (نوع HMR) برای فضاهای نیمه‌مرطوب مناسب‌تر است و HDF در برابر بخار سطحی مقاومت بهتری دارد. در مناطق شمالی یا آشپزخانه‌های پرکار، استفاده از ورق مقاوم به رطوبت در کابینت زیرسینک و اطراف ماشین ظرفشویی ضروری است.\n\n## پیچ، اتصالات و ماشین‌کاری\nنئوپان نگهداری پیچ ضعیف‌تری دارد و برای اتصالاتی که مکرر باز و بسته می‌شوند مناسب نیست؛ استفاده از پیچ ام‌دی‌اف و خار در آن توصیه می‌شود. MDF در لبه‌ها استحکام کمی دارد و اگر لبه‌بندی نشود، در اثر ضربه خرد می‌شود. HDF به دلیل دانسیته بالا پیچ را بهتر نگه می‌دارد و برای دربهای سنگین، کف کشو و سطوحی که زیاد لمس می‌شوند انتخاب منطقی‌تری است.\n\n## چه چیزی را در بازرسی محموله بررسی کنیم\nدر بازرسی ورق، ضخامت واقعی در چند نقطه، یکنواختی رنگ و بافت سطح، وجود لکه‌های رطوبت در لبه‌ها، بوی تند چسب (نشانه رهاسازی فرمالدهید) و اندازه دقیق ابعاد را کنترل کنید. برای پروژه‌های قراردادی، درخواست برگه آزمون دانسیته و کلاس انتشار فرمالدهید، اختلاف‌های بعدی را به حداقل می‌رساند."
+      },
+      {
+        "id": "art-paper-gsm-strength",
+        "title": "استاندارد گرماژ و مقاومت کاغذ بسته‌بندی در صادرات",
+        "slug": "astandard-grmazh-v-mghavmt-kaghz-bsth-bndy-dr-sadrat",
+        "category": "صنایع کاغذ",
+        "keywords": [
+          "گرماژ کاغذ بسته‌بندی",
+          "مقاومت به ترکیدن کاغذ",
+          "کاغذ کرافت صادراتی",
+          "کارشناسی کاغذ",
+          "آزمون ECT"
+        ],
+        "metaDescription": "گرماژ، مقاومت به ترکیدن و مقاومت به پارگی کاغذ بسته‌بندی چگونه سنجیده می‌شود و کدام خطاها در بازرسی محموله صادراتی بیشتر تکرار می‌شود.",
+        "image": "images/img-11.jpg",
+        "date": "۱۴۰۵/۰۹/۱۳",
+        "publishedAt": 1796378400000,
+        "readTime": "2 دقیقه مطالعه",
+        "content": "در قراردادهای صادراتی کاغذ و مقوا، اختلاف بر سر «کیفیت» معمولاً به یک عدد مشخص برمی‌گردد: گرماژ. اما گرماژ تنها شاخص تعیین‌کننده نیست و تکیه صرف بر آن، بخش زیادی از دلایل رد محموله را توضیح نمی‌دهد.\n\n## گرماژ چه چیزی را نشان می‌دهد و چه چیزی را نه\nگرماژ، وزن یک مترمربع کاغذ بر حسب گرم است و بیشترین کاربرد آن در محاسبه بهای محموله و تطبیق با سفارش است. گرماژ بالا لزوماً به معنای مقاومت بیشتر نیست؛ توزیع الیاف، میزان رطوبت و نوع خمیر تعیین‌کننده رفتار مکانیکی کاغذ هستند. دو رول با گرماژ یکسان می‌توانند مقاومت به ترکیدن بسیار متفاوتی داشته باشند.\n\n## شاخص‌های مقاومتی که باید در قرارداد بیاید\nمقاومت به ترکیدن (Bursting Strength) برای کاغذهای بسته‌بندی و کیسه، مقاومت به پارگی (Tear) برای کاغذهایی که تحت کشش لبه قرار می‌گیرند، و مقاومت به فشار حلقه‌ای (RCT) و مقاومت فشاری جعبه (ECT) برای مقواهای کارتن، شاخص‌های عملی‌تری از گرماژ هستند. در قرارداد بهتر است حداقل مقدار هر شاخص با روش آزمون مرجع (TAPPI یا ISO) ذکر شود تا تفسیر شخصی باقی نماند.\n\n## اثر رطوبت بر نتیجه آزمون\nکاغذ به‌شدت رطوبت‌گیر است. نمونه‌ای که در انبار مرطوب یا در مسیر حمل، رطوبت جذب کرده باشد، مقاومت به ترکیدن کمتری نشان می‌دهد و این کاهش همیشگی نیست؛ پس از خشک شدن در شرایط استاندارد (حدود ۲۳ درجه و رطوبت نسبی ۵۰ درصد)، عدد تا حدی بازمی‌گردد. به همین دلیل آزمون باید پس از شرطی‌سازی نمونه انجام شود، نه بلافاصله پس از باز کردن بسته‌بندی.\n\n## خطاهای رایج در نمونه‌برداری و بازرسی\nنمونه‌گیری از یک لایه بیرونی رول، انتخاب تصادفی نمونه از چند پالت مختلف بدون ثبت شماره رول، اندازه‌گیری گرماژ با ترازوی غیرکالیبره و نادیده گرفتن اختلاف گرماژ بین مرکز و لبه رول، چهار خطای پرتکرار در بازرسی هستند. در گزارش کارشناسی، ثبت شرایط انبار، تاریخ تولید، شماره رول و شرایط آزمون به همان اندازه عدد نهایی اهمیت دارد."
+      },
+      {
+        "id": "art-wood-moisture",
+        "title": "رطوبت چوب و اثر آن بر تحویل محموله و داوری اختلافات",
+        "slug": "rtvbt-chvb-v-asr-an-br-thvyl-mhmvlh-v-davry-akhtlafat",
+        "category": "صنایع چوب",
+        "keywords": [
+          "رطوبت چوب",
+          "درصد رطوبت الوار",
+          "ترک انتهایی چوب",
+          "کارشناسی چوب",
+          "خشک کردن چوب"
+        ],
+        "metaDescription": "درصد رطوبت مجاز چوب برای مصارف داخلی و صادراتی، روش‌های اندازه‌گیری و اینکه چگونه اختلاف بر سر رطوبت به داوری کارشناسی کشیده می‌شود.",
+        "image": "images/img-16.jpg",
+        "date": "۱۴۰۵/۰۹/۰۸",
+        "publishedAt": 1795946400000,
+        "readTime": "2 دقیقه مطالعه",
+        "content": "رطوبت، مهم‌ترین عامل تعیین‌کننده سرنوشت یک محموله چوب است. الواری که با رطوبت بالاتر از حد مجاز تحویل داده شود، در انبار خریدار ابعاد، رنگ و حتی شکل خود را تغییر می‌دهد و همین تغییر، نقطه شروع بیشتر اختلافات تجاری در این صنعت است.\n\n## رطوبت تعادل و رطوبت آزاد\nچوب تا زمانی که در محیط قرار می‌گیرد، رطوبت خود را با هوای اطراف متعادل می‌کند. رطوبت تعادل در اقلیم معتدل معمولاً بین ۸ تا ۱۲ درصد و در فضای بسته و خشک کمتر است. آبی که در حفره‌های سلولی آزاد باقی می‌ماند، رطوبت آزاد نام دارد و بیشترین نقش را در تورم، ترک و رشد قارچ ایفا می‌کند. الوار تازه‌بریده می‌تواند رطوبت بالای ۶۰ درصد داشته باشد و پیش از هر مصرف صنعتی باید خشک شود.\n\n## روش‌های اندازه‌گیری و خطاهای آن\nروش مرجع، خشک کردن نمونه در آون و محاسبه درصد رطوبت بر مبنای وزن خشک است؛ دقیق اما کند. رطوبت‌سنج‌های مقاومتی سریع‌تر هستند اما عدد آن‌ها به گونه چوب، جهت الیاف و دمای چوب وابسته است و در رطوبت‌های بالای ۳۰ درصد خطای قابل توجهی دارند. برای داوری، بهترین کار ترکیب اندازه‌گیری میدانی با آزمون آون روی نمونه‌های مشخص و مهر‌شده است.\n\n## پیامدهای رطوبت بالا\nترک‌های انتهایی و سطحی، تاب برداشتن و پیچش، جدا شدن اتصالات چسبی، رشد کپک و قارچ آبی و کاهش مقاومت چسب و پوشش از پیامدهای مستقیم رطوبت بالا هستند. در فرآورده‌های صنعتی مثل MDF و تخته‌چوب، رطوبت بالاتر از حد مجاز باعث تورم برگشت‌ناپذیر لبه و کاهش چسبندگی می‌شود که در بازرسی نهایی جبران‌شدنی نیست.\n\n## چه چیزی در قرارداد و گزارش ثبت شود\nدرصد رطوبت مجاز، روش اندازه‌گیری، محل نمونه‌برداری (درصد تیرهای نمونه از هر بار)، شرایط انبارش پیش از تحویل و مهلت اعلام ایراد، مواردی هستند که باید در قرارداد بیایند. در گزارش کارشناسی نیز عدد رطوبت بدون ذکر روش اندازه‌گیری و تاریخ نمونه‌برداری اعتبار کافی ندارد؛ همین دو نکته بارها محل اعتراض طرفین پرونده بوده است."
+      },
+      {
+        "id": "art-water-damage",
+        "title": "کارشناسی خسارت آب‌گرفتگی روی کابینت و کفپوش چوبی",
+        "slug": "karshnasy-khsart-ab-grftgy-rvy-kabynt-v-kfpvsh-chvby",
+        "category": "کارشناسی و قوانین",
+        "keywords": [
+          "خسارت آب‌گرفتگی کابینت",
+          "کارشناسی کفپوش چوبی",
+          "ارزیابی خسارت MDF",
+          "گزارش کارشناسی بیمه",
+          "تورم ورق"
+        ],
+        "metaDescription": "روش تعیین علت و میزان خسارت آب‌گرفتگی در کابینت‌های MDF و کفپوش چوبی و اقلامی که باید در گزارش رسمی برای بیمه و دادگاه ثبت شود.",
+        "image": "images/img-13.jpg",
+        "date": "۱۴۰۵/۰۹/۰۱",
+        "publishedAt": 1795341600000,
+        "readTime": "2 دقیقه مطالعه",
+        "content": "آب‌گرفتگی، شایع‌ترین خسارت وارده به کابینت و کفپوش‌های چوبی است و ارزیابی آن بیش از آنکه به مشاهده ظاهری وابسته باشد، به تفکیک منشأ آب و تشخیص برگشت‌پذیری آسیب بستگی دارد.\n\n## اول علت، بعد میزان\nنخستین پرسش در هر ارزیابی، منشأ نفوذ آب است: ترکیدگی لوله، نشتی اتصالات، سرریز سینک، نفوذ آب از دیوار مشترک یا حادثه‌ای مثل آتش‌سوزی و اطفا. تعیین منشأ هم بر مسئولیت اثر می‌گذارد و هم بر قابلیت جبران؛ آب تمیز و کوتاه‌مدت با آب فاضلاب و طولانی‌مدت، دو وضعیت کاملاً متفاوت از نظر بهداشتی و سازه‌ای ایجاد می‌کنند.\n\n## نشانه‌های آسیب برگشت‌ناپذیر\nتورم ضخامت ورق MDF یا نئوپان پس از خشک شدن بازنمی‌گردد؛ همین موضوع، معیار اصلی تشخیص خسارت جبران‌ناپذیر است. تغییر رنگ تیره و بوی ماندگار، نرم شدن مغز ورق در لبه‌ها، جدا شدن روکش و لایه‌بندی، لقی پیچ‌ها در محل اتصال و تاب برداشتن درب‌ها نشانه‌های تخریب بافت هستند. در کفپوش‌های چوبی، لبه‌های برجسته، درزهای باز و تغییر رنگ در ناحیه تماس، نشانه تورم و از دست رفتن پروفیل اتصال است.\n\n## روش اندازه‌گیری و مستندسازی\nابعاد ناحیه آسیب‌دیده، عمق نفوذ رطوبت در لبه‌ها (با رطوبت‌سنج و در صورت نیاز آزمون آون)، ضخامت ورق در نقاط سالم و آسیب‌دیده و تعداد قطعات متورم‌شده باید ثبت شود. عکس‌برداری با مقیاس، تاریخ و شماره قطعه، به‌همراه نقشه ساده محل آسیب، گزارش را از حالت توصیفی به حالت قابل استناد تبدیل می‌کند.\n\n## مبنای برآورد خسارت\nبرآورد باید بر پایه هزینه جایگزینی قطعات آسیب‌دیده با متریال مشابه، هزینه یدکی و اجرت تخریب و نصب باشد؛ نه قیمت کل کابینت. در مواردی که قطعه قابل تعویض نیست و طرح اصلی موجود نیست، اختلاف بهای کل مجموعه و مجموعه قابل استفاده، مبنای محاسبه قرار می‌گیرد. ثبت تاریخ قیمت‌های مبنا نیز در گزارش الزامی است."
+      },
+      {
+        "id": "art-valuation",
+        "title": "ارزش‌گذاری الوار و چوب‌آلات در پرونده‌های قضایی",
+        "slug": "arzsh-gzary-alvar-v-chvb-alat-dr-prvndh-hay-ghzayy",
+        "category": "کارشناسی و قوانین",
+        "keywords": [
+          "ارزش‌گذاری الوار",
+          "کارشناس رسمی دادگستری چوب",
+          "قیمت کارشناسی چوب",
+          "ارزیابی چوب‌آلات",
+          "گزارش ارزیابی"
+        ],
+        "metaDescription": "ارزش‌گذاری الوار و فرآورده‌های چوبی در پرونده‌های قضایی بر چه مبنایی انجام می‌شود و کدام خطاها اعتبار گزارش کارشناسی را زیر سؤال می‌برد.",
+        "image": "images/img-12.jpg",
+        "date": "۱۴۰۵/۰۸/۲۴",
+        "publishedAt": 1794736800000,
+        "readTime": "2 دقیقه مطالعه",
+        "content": "ارزش‌گذاری چوب‌آلات در پرونده‌های قضایی با قیمت‌گذاری معمول بازار تفاوت دارد؛ آنچه در دادگاه وزن پیدا می‌کند، روشن بودن مبنای ارزش، تاریخ مرجع و قابلیت بازتولید محاسبه است.\n\n## انتخاب مبنای ارزش\nسه مبنای رایج وجود دارد: بهای معاملات واقعی بازار در تاریخ ارزیابی، هزینه جایگزینی با کالای مشابه و در نهایت ارزش بازیافتی یا اسقاط. انتخاب مبنا به موضوع پرونده بستگی دارد؛ در دعوای مطالبه خسارت، هزینه جایگزینی معمولاً مبنای منطقی‌تری است، در حالی که در اختلاف بر سر اجرت یا فروش، بهای معاملات بازار کاربرد دارد. مبنای انتخابی باید صریحاً در گزارش ذکر و توجیه شود.\n\n## نقش گونه، درجه‌بندی و ابعاد\nقیمت چوب به گونه (راش، بلوط، گردو، چوب‌های روسی و جنگلی داخلی)، درجه‌بندی کیفی، ضخامت و طول الوار، میزان رطوبت و سالم بودن مقاطع وابسته است. یک مترمکعب الوار راش درجه یک با یک مترمکعب الوار مخلوط با گره و ترک، قیمت یکسانی ندارد. در ارزیابی، ابعاد باید به روش هندسی و با کسر فضای خالی اندازه‌گیری و درجه‌بندی بر اساس استاندارد مشخص انجام شود، نه بر مبنای اظهار طرفین.\n\n## مدارک و اطلاعات لازم\nفاکتور خرید، بارنامه، اظهارنامه گمرکی، نقشه یا فهرست اقلام، عکس‌های تاریخ‌دار و گزارش بازرسی اولیه، اسنادی هستند که امکان ارزش‌گذاری مستند را فراهم می‌کنند. در نبود این مدارک، کارشناس باید فرض‌های خود را شفاف بنویسد؛ ارزش‌گذاری بر پایه فرض پنهان، نخستین نقطه حمله طرف مقابل در جلسه رسیدگی است.\n\n## خطاهای رایجی که اعتبار گزارش را کم می‌کند\nاستفاده از قیمت‌های سال‌های مختلف بدون تعدیل، استناد به یک فاکتور تنها، نادیده گرفتن هزینه حمل و تخلیه، محاسبه نکردن رطوبت و افت وزن و نداشتن عکس و اندازه‌گیری‌های پیوست، خطاهای پرتکرار هستند. گزارش خوب، مسیر رسیدن به عدد نهایی را طوری نشان می‌دهد که کارشناس دیگری با همان اطلاعات به نتیجه مشابه برسد."
+      },
+      {
+        "id": "art-2",
+        "title": "نکات مهم در خرید چوب با کیفیت",
+        "slug": "important-tips-buying-quality-wood",
+        "category": "صنایع چوب",
+        "keywords": [
+          "خرید چوب با کیفیت",
+          "تشخیص رطوبت چوب",
+          "کارشناسی الوار",
+          "چوب راش و روسی"
+        ],
+        "metaDescription": "راهنمای جامع کارشناسی برای خرید الوار و چوب با کیفیت؛ بررسی میزان رطوبت استاندارد، گره‌های چوب، ترک‌های انتهایی و سلامت بافت چوب.",
+        "image": "images/img-16.jpg",
+        "date": "۱۴۰۴/۱۲/۲۰",
+        "readTime": "۴ دقیقه مطالعه",
+        "content": "انتخاب چوب و فرآورده‌های چوبی استاندارد برای مصارف صنعتی و ساختمانی مستقیماً بر دوام سازه، راندمان خطوط تولید و کیفیت محصول نهایی اثر می‌گذارد.\n\n## بررسی رطوبت، بافت و سلامت الوار\nمیزان رطوبت متعادل، عدم وجود پوسیدگی قارچی یا حشره‌زدگی و یکنواختی الیاف از مهم‌ترین شاخص‌های فنی پیش از خرید و انبارش چوب است.\n\n## اهمیت دریافت گزارش کارشناسی پیش از خرید عمده\nانجام نمونه‌برداری و دریافت گواهی انطباق کیفی پیش از تسویه قراردادهای عمده، بهترین راهکار برای پیشگیری از اختلافات تجاری و دعاوی کیفی است.",
+        "publishedAt": 1773219600000
+      },
+      {
+        "id": "art-1",
+        "title": "بررسی انواع کاغذ و کاربردهای آن",
+        "slug": "types-of-paper-and-applications",
+        "category": "صنایع کاغذ",
+        "keywords": [
+          "انواع کاغذ",
+          "کاربرد کاغذ صنعتی",
+          "کاغذ کرافت",
+          "کارشناسی کاغذ"
+        ],
+        "metaDescription": "آشنایی کامل با انواع کاغذهای صنعتی، تحریر، کرافت و مقوا و بررسی استانداردهای کیفی و کاربرد هر یک در صنایع بسته‌بندی و چاپ.",
+        "image": "images/img-15.jpg",
+        "date": "۱۴۰۴/۱۱/۱۵",
+        "readTime": "۵ دقیقه مطالعه",
+        "content": "کاغذ به عنوان یکی از استراتژیک‌ترین فرآورده‌های سلولزی، نقش کلیدی در صنایع چاپ، بسته‌بندی و تولیدات صنعتی ایفا می‌کند. شناخت دقیق گرماژ، نوع خمیر (الیاف بلند یا کوتاه) و شاخص‌های مقاومت مکانیکی کاغذ برای خریداران عمده و کارشناسان ضروری است.\n\n## دسته‌بندی اصلی کاغذهای صنعتی و تجاری\nکاغذها بر اساس فرآیند خمیرسازی (مکانیکی، شیمیایی کرافت و نیمه‌شیمیایی) و نوع پوشش سطحی به گروه‌های مختلفی تقسیم می‌شوند که مهم‌ترین آن‌ها شامل کاغذ تحریر، کاغذ گلاسه، کاغذ کرافت و فلوتینگ است.\n\n## شاخص‌های کلیدی در کارشناسی کیفیت کاغذ\nدر ارزیابی کارشناسی محموله‌های کاغذ، عواملی همچون رطوبت نسبی، مقاومت به ترکیدن (Bursting Strength)، مقاومت به پارگی و یکنواختی ضخامت مورد سنجش آزمایشگاهی قرار می‌گیرند.",
+        "publishedAt": 1770195600000
+      }
+    ];
+
+    const STORAGE_KEY_ARTICLES = "mh_wood_paper_articles_v2";
+    const STORAGE_KEY_IMG_REV = "mh_wood_paper_img_rev_v15";
+    let articles = [...DEFAULT_ARTICLES];
+    let articleSearchQuery = "";
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function sanitizeImageSrc(src) {
+      if (typeof src !== "string") return DEFAULT_ARTICLES[0].image;
+      const trimmed = src.trim();
+      if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(trimmed)) return trimmed;
+      if (/^images\/[A-Za-z0-9._-]+\.(jpe?g|png|webp)$/i.test(trimmed)) return trimmed;
+      return DEFAULT_ARTICLES[0].image;
+    }
+
+    function loadArticles() {
+      try {
+        if (localStorage.getItem(STORAGE_KEY_IMG_REV) !== "1") return;
+        const saved = localStorage.getItem(STORAGE_KEY_ARTICLES);
+        if (!saved) return;
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          articles = parsed.map((a) => ({ ...a, image: sanitizeImageSrc(a.image) }));
+        }
+      } catch (e) {}
+    }
+
+    function articleTimestamp(art) {
+      if (!art) return 0;
+      if (typeof art.publishedAt === "number" && isFinite(art.publishedAt)) return art.publishedAt;
+      const parsed = Date.parse(art.publishedAt || "");
+      return isNaN(parsed) ? 0 : parsed;
+    }
+
+    function sortedArticles() {
+      return articles
+        .map((art, index) => ({ art, index }))
+        .sort((a, b) => articleTimestamp(b.art) - articleTimestamp(a.art) || a.index - b.index)
+        .map((item) => item.art);
+    }
+
+    function matchesArticleSearch(art, query) {
+      const haystack = [
+        art.title,
+        art.category,
+        art.metaDescription,
+        (art.keywords || []).join(" "),
+        art.content
+      ]
+        .join(" ")
+        .toLowerCase();
+      return query
+        .split(/\s+/)
+        .filter(Boolean)
+        .every((word) => haystack.indexOf(word) !== -1);
+    }
+
+    function renderArticles() {
+      const grid = document.getElementById("articlesGrid");
+      const query = articleSearchQuery.trim().toLowerCase();
+      const listToShow = query
+        ? sortedArticles().filter((art) => matchesArticleSearch(art, query))
+        : sortedArticles();
+
+      if (!listToShow.length) {
+        grid.innerHTML = query
+          ? '<p class="empty-note">مقاله‌ای با این عبارت پیدا نشد. عبارت دیگری را جستجو کنید.</p>'
+          : '<p class="empty-note">هنوز مقاله‌ای منتشر نشده است.</p>';
+        return;
+      }
+      grid.innerHTML = listToShow
+        .map(
+          (art) => `
+        <a class="article-card" href="index.html?article=${encodeURIComponent(art.id)}">
+          <div class="article-thumb">
+            <img src="${sanitizeImageSrc(art.image)}" alt="${escapeHtml(art.title)}" loading="lazy" />
+            <span class="article-seo-badge">${escapeHtml(art.category || "مقاله تخصصی")}</span>
+          </div>
+          <div class="article-body">
+            <h2 class="article-title">${escapeHtml(art.title)}</h2>
+            <p class="article-excerpt">${escapeHtml(art.metaDescription || "")}</p>
+            <div class="article-meta-mini">${escapeHtml(art.date || "")} • ${escapeHtml(art.readTime || "۵ دقیقه مطالعه")}</div>
+          </div>
+        </a>
+      `
+        )
+        .join("");
+    }
+
+    loadArticles();
+    renderArticles();
+
+    document.getElementById("articleSearchInput").addEventListener("input", (e) => {
+      articleSearchQuery = e.target.value;
+      renderArticles();
+    });
+  </script>
+</body>
+</html>
