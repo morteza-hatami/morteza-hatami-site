@@ -269,9 +269,15 @@
       cursor: pointer;
     }
 
-    /* ورود ادمین داخل منوی موبایل (در دسکتاپ نمایش داده نمی‌شود) */
+    /* ورود ادمین: در دسکتاپ داخل نوار منو، در موبایل داخل منوی همبرگری */
     .nav-admin-item {
-      display: none;
+      display: flex;
+      align-items: center;
+      margin-inline-start: 6px;
+    }
+
+    .nav-admin-item .admin-trigger-btn {
+      white-space: nowrap;
     }
 
     /* Hero Section */
