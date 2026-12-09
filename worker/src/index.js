@@ -29,7 +29,7 @@ const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
 const MAX_FAILED_ATTEMPTS = 8;
 const LOCK_MS = 15 * 60 * 1000;
 const MAX_ARTICLES = 2000;
-const MAX_PAGE_OPS = 25;
+const MAX_PAGE_OPS = 20;
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -249,7 +249,9 @@ async function getRepoFile(env, path) {
 }
 
 async function putRepoFile(env, path, text, message, knownSha) {
-  const sha = knownSha !== undefined ? knownSha : ((await getRepoFile(env, path)) || {}).sha;
+  // knownSha: undefined = look it up, null = file is new (no lookup), string = use it
+  let sha = knownSha;
+  if (sha === undefined) sha = ((await getRepoFile(env, path)) || {}).sha;
   const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${encodeURI(path)}`, {
     method: "PUT",
     headers: { ...githubHeaders(env), "content-type": "application/json" },
@@ -588,7 +590,8 @@ async function syncPagesBatch(env) {
     const art = byId.get(id);
     if (!art) continue;
     const name = articleSlug(art) + ".html";
-    await putRepoFile(env, "articles/" + name, renderArticlePage(art, articles), "article page " + name, shaByName.get(name));
+    const sha = shaByName.has(name) ? shaByName.get(name) : null;
+    await putRepoFile(env, "articles/" + name, renderArticlePage(art, articles), "article page " + name, sha);
     present.add(name);
     written += 1;
   }
@@ -609,7 +612,7 @@ async function syncPagesBatch(env) {
       missing += 1;
       continue;
     }
-    await putRepoFile(env, "articles/" + name, renderArticlePage(art, articles), "article page " + name, undefined);
+    await putRepoFile(env, "articles/" + name, renderArticlePage(art, articles), "article page " + name, null);
     present.add(name);
     written += 1;
   }
@@ -685,6 +688,9 @@ async function handlePublish(env, body, origin) {
     }
     const prepared = [];
     for (const art of body.articles) prepared.push(await normalizeArticle(env, art));
+    const previousNames = articles.map((art) => articleSlug(art) + ".html");
+    const nextNames = new Set(prepared.map((art) => articleSlug(art) + ".html"));
+    removeNames = previousNames.filter((name) => !nextNames.has(name));
     articles = prepared;
     changedIds = prepared.map((art) => art.id);
     mode = "replace";
