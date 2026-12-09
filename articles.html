@@ -6,7 +6,7 @@
   <title>مقالات و دانشنامه | مرتضی حاتمی</title>
   <meta name="description" content="آرشیو کامل مقالات و دانشنامه تخصصی مرتضی حاتمی، کارشناس رسمی صنایع چوب و کاغذ؛ ارزیابی کیفیت، استانداردها، ارزش‌گذاری و قوانین کارشناسی." />
   <meta name="robots" content="index, follow" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://cms.mortezahatami.ir; object-src 'none'; base-uri 'self';" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -682,16 +682,28 @@
       return DEFAULT_ARTICLES[0].image;
     }
 
-    function loadArticles() {
+    async function loadArticles() {
       try {
-        if (localStorage.getItem(STORAGE_KEY_IMG_REV) !== "1") return;
-        const saved = localStorage.getItem(STORAGE_KEY_ARTICLES);
-        if (!saved) return;
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          articles = parsed.map((a) => ({ ...a, image: sanitizeImageSrc(a.image) }));
+        const res = await fetch("https://cms.mortezahatami.ir/api/articles", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.articles) && data.articles.length) {
+            articles = data.articles.map((a) => ({ ...a, image: sanitizeImageSrc(a.image) }));
+            return;
+          }
         }
       } catch (e) {}
+      try {
+        const res = await fetch("articles.json", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data) && data.length) {
+            articles = data.map((a) => ({ ...a, image: sanitizeImageSrc(a.image) }));
+            return;
+          }
+        }
+      } catch (e) {}
+      articles = [...DEFAULT_ARTICLES];
     }
 
     function articleTimestamp(art) {
@@ -756,8 +768,7 @@
         .join("");
     }
 
-    loadArticles();
-    renderArticles();
+    loadArticles().then(renderArticles);
 
     document.getElementById("articleSearchInput").addEventListener("input", (e) => {
       articleSearchQuery = e.target.value;

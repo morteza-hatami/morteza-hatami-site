@@ -28,7 +28,8 @@ const ALLOWED_ORIGINS = [
 const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
 const MAX_FAILED_ATTEMPTS = 8;
 const LOCK_MS = 15 * 60 * 1000;
-const MAX_ARTICLES = 300;
+const MAX_ARTICLES = 2000;
+const MAX_PAGE_OPS = 25;
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -293,41 +294,6 @@ async function commitDataImage(env, dataUrl) {
   return path;
 }
 
-function replaceDefaultArticles(html, jsonText) {
-  const marker = "const DEFAULT_ARTICLES";
-  const at = html.indexOf(marker);
-  if (at === -1) throw httpError(500, "articles_marker_missing");
-  const open = html.indexOf("[", at);
-  if (open === -1) throw httpError(500, "articles_array_missing");
-  let depth = 0;
-  let inString = null;
-  let escaped = false;
-  let end = -1;
-  for (let i = open; i < html.length; i += 1) {
-    const ch = html[i];
-    if (inString) {
-      if (escaped) escaped = false;
-      else if (ch === "\\") escaped = true;
-      else if (ch === inString) inString = null;
-      continue;
-    }
-    if (ch === '"' || ch === "'" || ch === "`") {
-      inString = ch;
-      continue;
-    }
-    if (ch === "[") depth += 1;
-    else if (ch === "]") {
-      depth -= 1;
-      if (depth === 0) {
-        end = i;
-        break;
-      }
-    }
-  }
-  if (end === -1) throw httpError(500, "articles_array_unbalanced");
-  return html.slice(0, open) + jsonText + html.slice(end + 1);
-}
-
 async function normalizeArticle(env, art) {
   const source = art && typeof art === "object" ? art : {};
   const image = String(source.image || "images/img-09.jpg");
@@ -569,28 +535,98 @@ function renderRobots() {
   return `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}/sitemap.xml\n`;
 }
 
-async function syncArticlePages(env, articles) {
-  const dir = "articles";
-  const existing = await listRepoDir(env, dir);
-  const shaByName = new Map(existing.filter((item) => item.type === "file").map((item) => [item.name, item.sha]));
-
-  const pages = new Map();
-  for (const art of articles) pages.set(`${articleSlug(art)}.html`, renderArticlePage(art, articles));
-
-  for (const [name, html] of pages) {
-    await putRepoFile(env, `${dir}/${name}`, html, `article page ${name}`, shaByName.get(name));
-  }
-
-  for (const [name, sha] of shaByName) {
-    if (!pages.has(name)) await deleteRepoFile(env, `${dir}/${name}`, sha, `remove stale article page ${name}`);
-  }
-
+async function commitPublishedData(env, articles) {
   const root = await listRepoDir(env, "");
   const rootSha = new Map(root.filter((item) => item.type === "file").map((item) => [item.name, item.sha]));
+
+  await putRepoFile(env, "articles.json", JSON.stringify(articles), "update articles data", rootSha.get("articles.json"));
   await putRepoFile(env, "sitemap.xml", renderSitemap(articles), "update sitemap", rootSha.get("sitemap.xml"));
   await putRepoFile(env, "robots.txt", renderRobots(), "update robots.txt", rootSha.get("robots.txt"));
 
-  return { pages: pages.size };
+  return ["articles.json", "sitemap.xml", "robots.txt"];
+}
+
+async function readQueue(env, key) {
+  const raw = await env.ARTICLES_KV.get(key);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+async function loadArticleList(env) {
+  const raw = await env.ARTICLES_KV.get("articles_snapshot");
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+// Writes or deletes at most MAX_PAGE_OPS files per call, so one request never
+// runs out of subrequests even with thousands of articles.
+async function syncPagesBatch(env) {
+  const articles = await loadArticleList(env);
+  const byId = new Map(articles.map((art) => [art.id, art]));
+  const dirty = await readQueue(env, "pages_dirty");
+  const remove = await readQueue(env, "pages_remove");
+
+  const existing = await listRepoDir(env, "articles");
+  const shaByName = new Map(existing.filter((item) => item.type === "file").map((item) => [item.name, item.sha]));
+  const present = new Set(shaByName.keys());
+
+  let written = 0;
+  let removed = 0;
+
+  while (dirty.length && written < MAX_PAGE_OPS) {
+    const id = dirty.shift();
+    const art = byId.get(id);
+    if (!art) continue;
+    const name = articleSlug(art) + ".html";
+    await putRepoFile(env, "articles/" + name, renderArticlePage(art, articles), "article page " + name, shaByName.get(name));
+    present.add(name);
+    written += 1;
+  }
+
+  while (remove.length && removed < MAX_PAGE_OPS) {
+    const name = remove.shift();
+    const sha = shaByName.get(name);
+    if (sha) await deleteRepoFile(env, "articles/" + name, sha, "remove stale article page " + name);
+    present.delete(name);
+    removed += 1;
+  }
+
+  let missing = 0;
+  for (const art of articles) {
+    const name = articleSlug(art) + ".html";
+    if (present.has(name)) continue;
+    if (written >= MAX_PAGE_OPS) {
+      missing += 1;
+      continue;
+    }
+    await putRepoFile(env, "articles/" + name, renderArticlePage(art, articles), "article page " + name, undefined);
+    present.add(name);
+    written += 1;
+  }
+
+  await env.ARTICLES_KV.put("pages_dirty", JSON.stringify(dirty));
+  await env.ARTICLES_KV.put("pages_remove", JSON.stringify(remove));
+
+  const pending = dirty.length + remove.length;
+  return {
+    ok: true,
+    written,
+    removed,
+    pending,
+    missing,
+    total: articles.length,
+    done: pending === 0 && missing === 0,
+  };
 }
 
 /* ------------------------------ routes ------------------------------ */
@@ -634,32 +670,73 @@ async function handleChangeCredential(env, body, origin) {
 }
 
 async function handlePublish(env, body, origin) {
-  const articles = body.articles;
-  if (!Array.isArray(articles) || articles.length === 0) {
-    return json({ error: "articles_required" }, 400, origin);
+  let articles = await loadArticleList(env);
+  const dirtyQueue = await readQueue(env, "pages_dirty");
+  const removeQueue = await readQueue(env, "pages_remove");
+
+  let mode = "";
+  let changedIds = [];
+  let removeNames = [];
+
+  if (Array.isArray(body.articles)) {
+    if (body.articles.length === 0) return json({ error: "articles_required" }, 400, origin);
+    if (body.articles.length > MAX_ARTICLES) {
+      return json({ error: "too_many_articles", max: MAX_ARTICLES, count: body.articles.length }, 413, origin);
+    }
+    const prepared = [];
+    for (const art of body.articles) prepared.push(await normalizeArticle(env, art));
+    articles = prepared;
+    changedIds = prepared.map((art) => art.id);
+    mode = "replace";
+  } else if (body.article && body.article.id) {
+    const item = await normalizeArticle(env, body.article);
+    const index = articles.findIndex((art) => art.id === item.id);
+    const next = articles.slice();
+    if (index === -1) next.unshift(item);
+    else next[index] = item;
+    articles = next;
+    changedIds = [item.id];
+    mode = index === -1 ? "create" : "update";
+  } else if (body.removeId) {
+    const target = articles.find((art) => art.id === body.removeId);
+    if (!target) return json({ error: "article_not_found" }, 404, origin);
+    articles = articles.filter((art) => art.id !== body.removeId);
+    removeNames = [articleSlug(target) + ".html"];
+    mode = "delete";
+  } else {
+    return json({ error: "nothing_to_publish" }, 400, origin);
   }
-  if (articles.length > MAX_ARTICLES) return json({ error: "too_many_articles" }, 413, origin);
 
-  const prepared = [];
-  for (const art of articles) prepared.push(await normalizeArticle(env, art));
-
-  const serialized = JSON.stringify(prepared, null, 2);
-  const rev = `pub-${Date.now().toString(36)}`;
-  const committed = [];
-
-  for (const path of ["index.html", "articles.html"]) {
-    const current = await getRepoFile(env, path);
-    if (!current) continue;
-    let html = replaceDefaultArticles(current.text, serialized);
-    html = html.replace(/const STORAGE_KEY_IMG_REV = "[^"]*";/, `const STORAGE_KEY_IMG_REV = "${rev}";`);
-    await putRepoFile(env, path, html, `publish ${prepared.length} articles (${path})`);
-    committed.push(path);
+  if (articles.length > MAX_ARTICLES) {
+    return json({ error: "too_many_articles", max: MAX_ARTICLES, count: articles.length }, 413, origin);
   }
 
-  const pageSync = await syncArticlePages(env, prepared);
+  let queue = dirtyQueue.slice();
+  if (mode === "replace") {
+    queue = articles.map((art) => art.id);
+  } else {
+    for (const id of changedIds) if (queue.indexOf(id) === -1) queue.push(id);
+  }
 
-  await env.ARTICLES_KV.put("articles_snapshot", serialized);
-  return json({ ok: true, count: prepared.length, files: committed, rev, pages: pageSync.pages }, 200, origin);
+  const files = await commitPublishedData(env, articles);
+  await env.ARTICLES_KV.put("articles_snapshot", JSON.stringify(articles));
+  await env.ARTICLES_KV.put("pages_dirty", JSON.stringify(queue));
+  if (removeNames.length) {
+    await env.ARTICLES_KV.put("pages_remove", JSON.stringify(removeQueue.concat(removeNames)));
+  }
+
+  return json(
+    {
+      ok: true,
+      mode,
+      count: articles.length,
+      files,
+      pendingPages: queue.length + removeNames.length + removeQueue.length,
+      maxArticles: MAX_ARTICLES,
+    },
+    200,
+    origin
+  );
 }
 
 async function handleArticles(env, origin) {
@@ -713,7 +790,9 @@ export default {
 
       const session = await readSession(env, request);
       const needsAuth =
-        url.pathname === "/api/publish" || url.pathname === "/api/credential";
+        url.pathname === "/api/publish" ||
+        url.pathname === "/api/sync-pages" ||
+        url.pathname === "/api/credential";
       if (needsAuth && !session) {
         return json({ error: "unauthorized" }, 401, origin);
       }
@@ -724,6 +803,10 @@ export default {
 
       if (url.pathname === "/api/publish" && request.method === "POST") {
         return await handlePublish(env, await request.json(), origin);
+      }
+
+      if (url.pathname === "/api/sync-pages" && request.method === "POST") {
+        return json(await syncPagesBatch(env), 200, origin);
       }
 
       return json({ error: "not_found" }, 404, origin);

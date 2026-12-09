@@ -2378,6 +2378,15 @@
       return data || {};
     }
 
+    // rebuilds article pages, sitemap and robots in small batches until finished
+    async function syncArticlePages() {
+      for (let i = 0; i < 200; i += 1) {
+        const res = await cmsRequest("/api/sync-pages", { method: "POST", body: {} });
+        if (!res || res.done) return res;
+      }
+      return null;
+    }
+
     let articles = [];
     let articleSearchQuery = "";
     let currentEncodedImage = DEFAULT_ARTICLES[0].image;
@@ -2409,23 +2418,30 @@
     }
 
     const STORAGE_KEY_IMG_REV = "pub-mxgbp71j";
-    function loadArticles() {
+    async function loadArticles() {
+      // 1) list from the server (always fresh)
       try {
-        if (localStorage.getItem(STORAGE_KEY_IMG_REV) !== "1") {
-          localStorage.removeItem(STORAGE_KEY_ARTICLES);
-          localStorage.setItem(STORAGE_KEY_IMG_REV, "1");
+        const data = await cmsRequest("/api/articles", {});
+        if (data && Array.isArray(data.articles) && data.articles.length) {
+          articles = data.articles.map((a) => ({ ...a, image: sanitizeImageSrc(a.image) }));
+          saveArticles();
+          return;
         }
-        const saved = localStorage.getItem(STORAGE_KEY_ARTICLES);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            articles = parsed.map((a) => ({ ...a, image: sanitizeImageSrc(a.image) }));
+      } catch (e) {}
+      // 2) static copy committed with the site
+      try {
+        const res = await fetch("articles.json", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data) && data.length) {
+            articles = data.map((a) => ({ ...a, image: sanitizeImageSrc(a.image) }));
+            saveArticles();
             return;
           }
         }
       } catch (e) {}
+      // 3) baked fallback
       articles = [...DEFAULT_ARTICLES];
-      saveArticles();
     }
 
     function saveArticles() {
@@ -2686,7 +2702,8 @@
       if (!confirm("آیا از حذف این مقاله مطمئن هستید؟")) return;
       const nextArticles = articles.filter((a) => a.id !== id);
       try {
-        await cmsRequest("/api/publish", { method: "POST", body: { articles: nextArticles } });
+        await cmsRequest("/api/publish", { method: "POST", body: { removeId: id } });
+        await syncArticlePages();
       } catch (err) {
         const d = err.data || {};
         alert("حذف در سایت انجام نشد: " + (d.message || d.error || err.message || "خطای نامشخص"));
@@ -3148,10 +3165,12 @@
         btn.textContent = "در حال انتشار در سایت...";
 
         try {
-          await cmsRequest("/api/publish", { method: "POST", body: { articles: nextArticles } });
+          await cmsRequest("/api/publish", { method: "POST", body: { article: articlePayload } });
           articles = nextArticles;
           saveArticles();
           renderArticles();
+          btn.textContent = "در حال ساخت صفحهٔ مقاله...";
+          await syncArticlePages();
           btn.textContent = "✓ در سایت منتشر شد";
           setTimeout(() => {
             resetArticleForm();
