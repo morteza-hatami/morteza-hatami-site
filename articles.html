@@ -740,7 +740,7 @@
       grid.innerHTML = listToShow
         .map(
           (art) => `
-        <a class="article-card" href="index.html?article=${encodeURIComponent(art.id)}">
+        <a class="article-card" href="articles/${encodeURIComponent(art.slug || art.id)}.html">
           <div class="article-thumb">
             <img src="${sanitizeImageSrc(art.image)}" alt="${escapeHtml(art.title)}" loading="lazy" />
             <span class="article-seo-badge">${escapeHtml(art.category || "مقاله تخصصی")}</span>

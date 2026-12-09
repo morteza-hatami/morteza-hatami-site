@@ -849,6 +849,8 @@
       overflow: hidden;
       display: flex;
       flex-direction: column;
+      text-decoration: none;
+      color: inherit;
       cursor: pointer;
       box-shadow: 0 6px 18px rgba(24, 42, 30, 0.05);
       transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
@@ -2474,7 +2476,7 @@
       grid.innerHTML = listToShow.map((art) => {
         const safeImg = sanitizeImageSrc(art.image);
         return `
-        <article class="article-card" onclick="openArticleReader('${escapeHtml(art.id)}')">
+        <a class="article-card" href="articles/${encodeURIComponent(art.slug || art.id)}.html">
           <div class="article-thumb">
             <img src="${safeImg}" alt="${escapeHtml(art.title)}" loading="lazy" />
             <span class="article-seo-badge">${escapeHtml(art.category || 'مقاله تخصصی')}</span>
@@ -2483,7 +2485,7 @@
             <h3 class="article-title">${escapeHtml(art.title)}</h3>
             <div class="article-meta-mini">${escapeHtml(art.date || '')} • ${escapeHtml(art.readTime || '۵ دقیقه')}</div>
           </div>
-        </article>
+        </a>
       `;
       }).join("");
 

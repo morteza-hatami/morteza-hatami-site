@@ -247,8 +247,8 @@ async function getRepoFile(env, path) {
   return { sha: payload.sha, text: b64decodeUtf8(payload.content) };
 }
 
-async function putRepoFile(env, path, text, message) {
-  const current = await getRepoFile(env, path);
+async function putRepoFile(env, path, text, message, knownSha) {
+  const sha = knownSha !== undefined ? knownSha : ((await getRepoFile(env, path)) || {}).sha;
   const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${encodeURI(path)}`, {
     method: "PUT",
     headers: { ...githubHeaders(env), "content-type": "application/json" },
@@ -256,7 +256,7 @@ async function putRepoFile(env, path, text, message) {
       message,
       content: b64encodeUtf8(text),
       branch: BRANCH,
-      ...(current ? { sha: current.sha } : {}),
+      ...(sha ? { sha } : {}),
     }),
   });
   if (!res.ok) {
@@ -348,6 +348,251 @@ async function normalizeArticle(env, art) {
   };
 }
 
+async function listRepoDir(env, path) {
+  const suffix = path ? `contents/${encodeURI(path)}` : "contents";
+  const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/${suffix}?ref=${BRANCH}`, {
+    headers: githubHeaders(env),
+  });
+  if (res.status === 404) return [];
+  if (!res.ok) {
+    const detail = await res.text();
+    throw httpError(502, `github_list_failed_${res.status}:${detail.slice(0, 160)}`);
+  }
+  const payload = await res.json();
+  if (!Array.isArray(payload)) return [];
+  return payload.map((item) => ({ name: item.name, path: item.path, sha: item.sha, type: item.type }));
+}
+
+async function deleteRepoFile(env, path, sha, message) {
+  const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${encodeURI(path)}`, {
+    method: "DELETE",
+    headers: { ...githubHeaders(env), "content-type": "application/json" },
+    body: JSON.stringify({ message, sha, branch: BRANCH }),
+  });
+  if (!res.ok) {
+    const detail = await res.text();
+    throw httpError(502, `github_delete_failed_${res.status}:${detail.slice(0, 160)}`);
+  }
+}
+
+/* --------------------------- article pages -------------------------- */
+
+const SITE_URL = "https://mortezahatami.ir";
+
+function escHtml(value) {
+  return String(value === undefined || value === null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function articleSlug(art) {
+  const raw = String(art.slug || "").trim().toLowerCase();
+  const clean = raw.replace(/[^a-z0-9-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+  if (clean.length >= 3) return clean.slice(0, 90);
+  return String(art.id || "article").replace(/[^a-zA-Z0-9-]+/g, "-").slice(0, 90);
+}
+
+function articleUrl(art) {
+  return `${SITE_URL}/articles/${articleSlug(art)}.html`;
+}
+
+function renderArticleBody(content) {
+  const lines = String(content || "").split(/\n+/);
+  const out = [];
+  let list = [];
+  const flushList = () => {
+    if (list.length) {
+      out.push(`<ul>${list.map((li) => `<li>${escHtml(li)}</li>`).join("")}</ul>`);
+      list = [];
+    }
+  };
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) {
+      flushList();
+      continue;
+    }
+    if (line.startsWith("## ")) {
+      flushList();
+      out.push(`<h2>${escHtml(line.slice(3))}</h2>`);
+      continue;
+    }
+    if (/^[-•]\s+/.test(line)) {
+      list.push(line.replace(/^[-•]\s+/, ""));
+      continue;
+    }
+    flushList();
+    out.push(`<p>${escHtml(line)}</p>`);
+  }
+  flushList();
+  return out.join("\n");
+}
+
+function renderArticlePage(art, allArticles) {
+  const url = articleUrl(art);
+  const title = `${art.title} | مرتضی حاتمی`;
+  const image = art.image && /^images\//.test(art.image) ? `${SITE_URL}/${art.image}` : "";
+  const related = allArticles
+    .filter((item) => item !== art && item.slug !== art.slug)
+    .slice(0, 3)
+    .map(
+      (item) =>
+        `<li><a href="${articleUrl(item)}">${escHtml(item.title)}</a></li>`
+    )
+    .join("");
+
+  const jsonLd = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: art.title,
+    description: art.metaDescription,
+    image: image ? [image] : [],
+    datePublished: new Date(Number(art.publishedAt) || Date.now()).toISOString(),
+    dateModified: new Date(Number(art.publishedAt) || Date.now()).toISOString(),
+    inLanguage: "fa-IR",
+    articleSection: art.category,
+    keywords: (art.keywords || []).join(", "),
+    mainEntityOfPage: { "@type": "WebPage", "@id": url },
+    author: { "@type": "Person", name: "مرتضی حاتمی", jobTitle: "کارشناس رسمی صنایع چوب و کاغذ", url: SITE_URL + "/" },
+    publisher: { "@type": "Person", name: "مرتضی حاتمی", url: SITE_URL + "/" },
+  });
+
+  const breadcrumbLd = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "صفحه اصلی", item: SITE_URL + "/" },
+      { "@type": "ListItem", position: 2, name: "مقالات", item: SITE_URL + "/articles.html" },
+      { "@type": "ListItem", position: 3, name: art.title, item: url },
+    ],
+  });
+
+  return `<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>${escHtml(title)}</title>
+<meta name="description" content="${escHtml(art.metaDescription)}" />
+<meta name="keywords" content="${escHtml((art.keywords || []).join(", "))}" />
+<link rel="canonical" href="${url}" />
+<meta property="og:type" content="article" />
+<meta property="og:title" content="${escHtml(art.title)}" />
+<meta property="og:description" content="${escHtml(art.metaDescription)}" />
+<meta property="og:url" content="${url}" />
+<meta property="og:site_name" content="مرتضی حاتمی" />
+${image ? `<meta property="og:image" content="${image}" />` : ""}
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+<script type="application/ld+json">${jsonLd}</script>
+<script type="application/ld+json">${breadcrumbLd}</script>
+<style>
+  :root { --forest:#182a1e; --forest-2:#20341f; --gold:#b7893f; --paper:#f7f4ee; --line:#e2dbcd; --text:#2a2f28; --muted:#6b7268; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--text); font-family:Vazirmatn, system-ui, sans-serif; line-height:1.95; font-size:17px; }
+  a { color:var(--forest); }
+  header.site { background:var(--forest); color:#fff; padding:18px 0; }
+  .wrap { max-width:820px; margin:0 auto; padding:0 20px; }
+  header.site .wrap { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+  header.site a { color:#fff; text-decoration:none; font-weight:700; }
+  header.site nav a { font-weight:500; font-size:.9rem; opacity:.9; margin-inline-start:14px; }
+  main { padding:26px 0 40px; }
+  .crumbs { font-size:.82rem; color:var(--muted); margin-bottom:14px; }
+  .crumbs a { color:var(--muted); text-decoration:none; }
+  .badge { display:inline-block; background:#e9e2d3; color:#5b4a2c; border-radius:999px; padding:3px 12px; font-size:.78rem; }
+  h1 { font-size:1.85rem; line-height:1.6; margin:12px 0; color:var(--forest); }
+  .meta { color:var(--muted); font-size:.85rem; margin-bottom:18px; }
+  figure { margin:0 0 22px; }
+  figure img { width:100%; border-radius:14px; display:block; }
+  article h2 { font-size:1.25rem; margin:26px 0 10px; color:var(--forest); }
+  article p { margin:0 0 14px; text-align:justify; }
+  article ul { margin:0 0 14px; padding-inline-start:22px; }
+  article li { margin-bottom:6px; }
+  .cta { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px; margin-top:30px; }
+  .cta a { display:inline-block; margin-top:8px; background:var(--forest); color:#fff; text-decoration:none; padding:10px 18px; border-radius:10px; font-size:.9rem; }
+  .related { margin-top:30px; background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px 20px; }
+  .related h2 { font-size:1.05rem; margin:0 0 10px; }
+  .related ul { margin:0; padding-inline-start:20px; }
+  footer.site { background:var(--forest); color:#dfe5db; padding:22px 0; font-size:.85rem; }
+  @media (max-width:600px){ h1{font-size:1.45rem;} body{font-size:16px;} }
+</style>
+</head>
+<body>
+<header class="site">
+  <div class="wrap">
+    <a href="${SITE_URL}/">مرتضی حاتمی</a>
+    <nav><a href="${SITE_URL}/">صفحه اصلی</a><a href="${SITE_URL}/articles.html">همه مقالات</a></nav>
+  </div>
+</header>
+<main class="wrap">
+  <div class="crumbs"><a href="${SITE_URL}/">صفحه اصلی</a> › <a href="${SITE_URL}/articles.html">مقالات و دانشنامه</a></div>
+  <span class="badge">${escHtml(art.category || "مقاله تخصصی")}</span>
+  <h1>${escHtml(art.title)}</h1>
+  <div class="meta">${escHtml(art.date || "")} • ${escHtml(art.readTime || "")}</div>
+  ${image ? `<figure><img src="${image}" alt="${escHtml(art.title)}" width="1248" height="832" loading="eager" /></figure>` : ""}
+  <article>
+${renderArticleBody(art.content)}
+  </article>
+  <div class="cta">
+    <strong>نیاز به مشاوره تخصصی دارید؟</strong>
+    <p>مرتضی حاتمی، کارشناس رسمی صنایع چوب و کاغذ — مشاوره، بازرسی محموله و کارشناسی پرونده‌های قضایی.</p>
+    <a href="tel:09120203587">تماس با کارشناس</a>
+  </div>
+  ${related ? `<div class="related"><h2>مقالات مرتبط</h2><ul>${related}</ul></div>` : ""}
+</main>
+<footer class="site"><div class="wrap">تمامی حقوق مادی و معنوی این وبسایت متعلق به مرتضی حاتمی می‌باشد.</div></footer>
+</body>
+</html>
+`;
+}
+
+function renderSitemap(articles) {
+  const urls = [
+    `  <url><loc>${SITE_URL}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
+    `  <url><loc>${SITE_URL}/articles.html</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>`,
+  ];
+  for (const art of articles) {
+    const ts = Number(art.publishedAt) || Date.now();
+    urls.push(
+      `  <url><loc>${articleUrl(art)}</loc><lastmod>${new Date(ts).toISOString().slice(0, 10)}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>`
+    );
+  }
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
+}
+
+function renderRobots() {
+  return `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}/sitemap.xml\n`;
+}
+
+async function syncArticlePages(env, articles) {
+  const dir = "articles";
+  const existing = await listRepoDir(env, dir);
+  const shaByName = new Map(existing.filter((item) => item.type === "file").map((item) => [item.name, item.sha]));
+
+  const pages = new Map();
+  for (const art of articles) pages.set(`${articleSlug(art)}.html`, renderArticlePage(art, articles));
+
+  for (const [name, html] of pages) {
+    await putRepoFile(env, `${dir}/${name}`, html, `article page ${name}`, shaByName.get(name));
+  }
+
+  for (const [name, sha] of shaByName) {
+    if (!pages.has(name)) await deleteRepoFile(env, `${dir}/${name}`, sha, `remove stale article page ${name}`);
+  }
+
+  const root = await listRepoDir(env, "");
+  const rootSha = new Map(root.filter((item) => item.type === "file").map((item) => [item.name, item.sha]));
+  await putRepoFile(env, "sitemap.xml", renderSitemap(articles), "update sitemap", rootSha.get("sitemap.xml"));
+  await putRepoFile(env, "robots.txt", renderRobots(), "update robots.txt", rootSha.get("robots.txt"));
+
+  return { pages: pages.size };
+}
+
 /* ------------------------------ routes ------------------------------ */
 
 async function handleLogin(env, body, ip, origin) {
@@ -411,8 +656,10 @@ async function handlePublish(env, body, origin) {
     committed.push(path);
   }
 
+  const pageSync = await syncArticlePages(env, prepared);
+
   await env.ARTICLES_KV.put("articles_snapshot", serialized);
-  return json({ ok: true, count: prepared.length, files: committed, rev }, 200, origin);
+  return json({ ok: true, count: prepared.length, files: committed, rev, pages: pageSync.pages }, 200, origin);
 }
 
 async function handleArticles(env, origin) {
