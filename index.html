@@ -2150,6 +2150,48 @@
     const DEFAULT_ADMIN_USER = "admin";
     const DEFAULT_CRED_HASH = "bcdc98a1f0d060b71b94cfbc03ce63d03b488117a9b6c38ba975644ee707f741";
 
+    // ---------- پنل ادمین: ارتباط با سرور (Cloudflare Worker) ----------
+    const CMS_API = "https://cms.mortezahatami.ir";
+    const SESSION_KEY_TOKEN = "mh_wood_paper_admin_token_v1";
+
+    function cmsToken() {
+      try {
+        return sessionStorage.getItem(SESSION_KEY_TOKEN) || "";
+      } catch (e) {
+        return "";
+      }
+    }
+
+    async function cmsRequest(pathname, options) {
+      const opts = options || {};
+      const headers = { "content-type": "application/json" };
+      const token = cmsToken();
+      if (token) headers.authorization = "Bearer " + token;
+      let res;
+      try {
+        res = await fetch(CMS_API + pathname, {
+          method: opts.method || "GET",
+          headers,
+          body: opts.body ? JSON.stringify(opts.body) : undefined
+        });
+      } catch (netError) {
+        const error = new Error("network_error");
+        error.data = { error: "network_error" };
+        throw error;
+      }
+      let data = null;
+      try {
+        data = await res.json();
+      } catch (e) {}
+      if (!res.ok) {
+        const error = new Error((data && (data.message || data.error)) || "http_" + res.status);
+        error.status = res.status;
+        error.data = data || {};
+        throw error;
+      }
+      return data || {};
+    }
+
     let articles = [];
     let articleSearchQuery = "";
     let currentEncodedImage = DEFAULT_ARTICLES[0].image;
@@ -2497,6 +2539,7 @@
 
     function logoutAdmin() {
       sessionStorage.removeItem(SESSION_KEY_ADMIN);
+      sessionStorage.removeItem(SESSION_KEY_TOKEN);
       updateAdminUI();
       closeModal("seoStudioModal");
     }
@@ -2530,10 +2573,18 @@
       updateSeoAnalyzer();
     }
 
-    function deleteArticle(id) {
+    async function deleteArticle(id) {
       if (!isAdminAuthenticated()) return;
       if (!confirm("آیا از حذف این مقاله مطمئن هستید؟")) return;
-      articles = articles.filter((a) => a.id !== id);
+      const nextArticles = articles.filter((a) => a.id !== id);
+      try {
+        await cmsRequest("/api/publish", { method: "POST", body: { articles: nextArticles } });
+      } catch (err) {
+        const d = err.data || {};
+        alert("حذف در سایت انجام نشد: " + (d.message || d.error || err.message || "خطای نامشخص"));
+        return;
+      }
+      articles = nextArticles;
       saveArticles();
       renderArticles();
     }
@@ -2848,48 +2899,52 @@
         renderArticles();
       });
 
-      // Admin Login Form with SHA-256 & Brute-force lockout
+      // Admin Login via Cloudflare Worker (hash stored on the server)
       document.getElementById("adminLoginForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const errEl = document.getElementById("loginErrorMsg");
-        const lockoutData = JSON.parse(localStorage.getItem(STORAGE_KEY_LOCKOUT) || '{"attempts":0,"until":0}');
-        if (lockoutData.until && Date.now() < lockoutData.until) {
-          const secs = Math.ceil((lockoutData.until - Date.now()) / 1000);
-          errEl.textContent = `به دلیل تلاش‌های ناموفق متعدد، ورود به مدت ${secs} ثانیه قفل شده است.`;
-          errEl.style.display = "block";
-          return;
-        }
-
+        const btn = e.target.querySelector('button[type="submit"]');
+        const originalLabel = btn ? btn.textContent : "";
         const u = document.getElementById("adminUser").value.trim();
         const p = document.getElementById("adminPass").value;
-        const enteredHash = await sha256Hex(AUTH_SALT + u + ":" + p);
-        const expectedHash = localStorage.getItem(STORAGE_KEY_CRED_HASH) || DEFAULT_CRED_HASH;
 
-        if (enteredHash === expectedHash) {
-          localStorage.removeItem(STORAGE_KEY_LOCKOUT);
-          sessionStorage.setItem(SESSION_KEY_ADMIN, JSON.stringify({
-            auth: true,
-            expiresAt: Date.now() + 2 * 60 * 60 * 1000
-          }));
-          errEl.style.display = "none";
+        errEl.style.display = "none";
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "در حال ورود...";
+        }
+
+        try {
+          const data = await cmsRequest("/api/login", { method: "POST", body: { username: u, password: p } });
+          sessionStorage.setItem(SESSION_KEY_TOKEN, data.token);
+          sessionStorage.setItem(
+            SESSION_KEY_ADMIN,
+            JSON.stringify({ auth: true, expiresAt: Date.now() + (data.expiresInMs || 2 * 60 * 60 * 1000) })
+          );
           document.getElementById("adminLoginForm").reset();
+          errEl.style.display = "none";
           updateAdminUI();
           closeModal("adminLoginModal");
           openSeoStudio();
-        } else {
-          const attempts = (lockoutData.attempts || 0) + 1;
-          if (attempts >= 5) {
-            localStorage.setItem(STORAGE_KEY_LOCKOUT, JSON.stringify({ attempts: 0, until: Date.now() + 5 * 60 * 1000 }));
-            errEl.textContent = "۵ بار ورود ناموفق ثبت شد. پنل به مدت ۵ دقیقه قفل شد.";
+        } catch (err) {
+          const d = err.data || {};
+          if (d.error === "locked") {
+            errEl.textContent = "به دلیل تلاش‌های ناموفق، ورود به مدت " + Math.ceil((d.seconds || 0) / 60) + " دقیقه قفل است.";
+          } else if (d.error === "bad_credentials") {
+            errEl.textContent = "نام کاربری یا رمز عبور اشتباه است (" + (d.attemptsLeft || 0) + " تلاش باقی مانده).";
           } else {
-            localStorage.setItem(STORAGE_KEY_LOCKOUT, JSON.stringify({ attempts, until: 0 }));
-            errEl.textContent = `نام کاربری یا رمز عبور اشتباه است (تلاش ${attempts} از ۵).`;
+            errEl.textContent = "ورود انجام نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.";
           }
           errEl.style.display = "block";
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = originalLabel;
+          }
         }
       });
 
-      // Change Admin Username & Password Form
+      // Change Admin Username & Password Form (saved on the server, works on every device)
       document.getElementById("changePassForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         if (!isAdminAuthenticated()) return;
@@ -2897,24 +2952,30 @@
         const p1 = document.getElementById("newAdminPass").value;
         const p2 = document.getElementById("confirmAdminPass").value;
         const msgEl = document.getElementById("passChangeMsg");
-        if (newUser.length < 3) {
+        const showError = (text) => {
           msgEl.style.color = "#DC2626";
-          msgEl.textContent = "نام کاربری باید حداقل ۳ کاراکتر باشد.";
+          msgEl.textContent = text;
           msgEl.style.display = "block";
-          return;
-        }
-        if (p1 !== p2) {
-          msgEl.style.color = "#DC2626";
-          msgEl.textContent = "رمز عبور جدید و تکرار آن یکسان نیستند.";
+        };
+        if (newUser.length < 3) return showError("نام کاربری باید حداقل ۳ کاراکتر باشد.");
+        if (p1.length < 8) return showError("رمز عبور باید حداقل ۸ کاراکتر باشد.");
+        if (!/[A-Za-z]/.test(p1) || !/[0-9]/.test(p1)) return showError("رمز عبور باید ترکیبی از حرف و رقم باشد.");
+        if (p1 !== p2) return showError("رمز عبور جدید و تکرار آن یکسان نیستند.");
+        try {
+          const data = await cmsRequest("/api/credential", { method: "POST", body: { username: newUser, password: p1 } });
+          sessionStorage.setItem(SESSION_KEY_TOKEN, data.token);
+          sessionStorage.setItem(
+            SESSION_KEY_ADMIN,
+            JSON.stringify({ auth: true, expiresAt: Date.now() + 2 * 60 * 60 * 1000 })
+          );
+          document.getElementById("changePassForm").reset();
+          msgEl.style.color = "#166534";
+          msgEl.textContent = "✓ نام کاربری (" + newUser + ") و رمز عبور روی سرور ذخیره شد و از هر دستگاهی کار می‌کند.";
           msgEl.style.display = "block";
-          return;
+        } catch (err) {
+          const d = err.data || {};
+          showError(d.message || "تغییر نام کاربری و رمز انجام نشد. دوباره تلاش کنید.");
         }
-        const newHash = await sha256Hex(AUTH_SALT + newUser + ":" + p1);
-        localStorage.setItem(STORAGE_KEY_CRED_HASH, newHash);
-        document.getElementById("changePassForm").reset();
-        msgEl.style.color = "#166534";
-        msgEl.textContent = `✓ نام کاربری (${newUser}) و رمز عبور جدید با موفقیت ذخیره شد.`;
-        msgEl.style.display = "block";
       });
 
       // Preset Gallery Image Select
@@ -2936,8 +2997,8 @@
         updateSeoAnalyzer();
       });
 
-      // Publish or Update SEO Article Form
-      document.getElementById("seoArticleForm").addEventListener("submit", (e) => {
+      // Publish or Update SEO Article Form (commits to GitHub, site updates automatically)
+      document.getElementById("seoArticleForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         if (!isAdminAuthenticated()) {
           alert("نشست مدیریت منقضی شده است. لطفاً مجدداً وارد شوید.");
@@ -2967,22 +3028,42 @@
           publishedAt: editId
             ? (articles.find((a) => a.id === editId) || {}).publishedAt || Date.now()
             : Date.now(),
-          readTime: `${Math.max(2, Math.ceil(content.split(/\s+/).length / 180))} دقیقه مطالعه`,
+          readTime: Math.max(2, Math.ceil(content.split(/\s+/).length / 180)) + " دقیقه مطالعه",
           content
         };
 
-        if (editId) {
-          const index = articles.findIndex((a) => a.id === editId);
-          if (index !== -1) articles[index] = articlePayload;
-        } else {
-          articles.unshift(articlePayload);
-        }
+        const nextArticles = articles.slice();
+        const existingIndex = editId ? nextArticles.findIndex((a) => a.id === editId) : -1;
+        if (existingIndex !== -1) nextArticles[existingIndex] = articlePayload;
+        else nextArticles.unshift(articlePayload);
 
-        saveArticles();
-        renderArticles();
-        resetArticleForm();
-        closeModal("seoStudioModal");
-        document.getElementById("articles").scrollIntoView({ behavior: "smooth" });
+        const btn = document.getElementById("publishSubmitBtn");
+        btn.disabled = true;
+        btn.textContent = "در حال انتشار در سایت...";
+
+        try {
+          await cmsRequest("/api/publish", { method: "POST", body: { articles: nextArticles } });
+          articles = nextArticles;
+          saveArticles();
+          renderArticles();
+          btn.textContent = "✓ در سایت منتشر شد";
+          setTimeout(() => {
+            resetArticleForm();
+            btn.disabled = false;
+            btn.textContent = "انتشار فوری مقاله در سایت";
+            closeModal("seoStudioModal");
+            document.getElementById("articles").scrollIntoView({ behavior: "smooth" });
+          }, 1200);
+        } catch (err) {
+          const d = err.data || {};
+          const detail = d.message || d.error || err.message || "خطای نامشخص";
+          alert("انتشار در سایت انجام نشد: " + detail + "\n\nمقاله در همین مرورگر ذخیره شد. اتصال را بررسی کن و دوباره تلاش کن.");
+          articles = nextArticles;
+          saveArticles();
+          renderArticles();
+          btn.disabled = false;
+          btn.textContent = "انتشار فوری مقاله در سایت";
+        }
       });
 
       // IntersectionObserver for Scroll Reveal & Animated Counters

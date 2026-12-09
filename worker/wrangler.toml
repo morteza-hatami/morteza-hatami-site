@@ -2,8 +2,13 @@ name = "mh-cms"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
+# پنل ادمین از این آدرس با ورکر صحبت می‌کند (workers.dev در ایران باز نیست).
+[[routes]]
+pattern = "cms.mortezahatami.ir"
+custom_domain = true
+
 # پس از ساخت KV با: wrangler kv namespace create ARTICLES_KV
 # شناسهٔ خروجی را اینجا بگذارید.
 [[kv_namespaces]]
 binding = "ARTICLES_KV"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+id = "1d62d10c595048f094c0c4de18c98998"
