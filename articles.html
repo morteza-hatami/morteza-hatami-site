@@ -958,18 +958,20 @@
 
     // عکس‌های نزدیک کادر دید را فوراً لود کن؛ به حافظه‌گر lazy مرورگر تکیه نمی‌کنیم
     function loadNearbyImages() {
-      const imgs = document.querySelectorAll("#articlesGrid img");
+      const imgs = document.querySelectorAll('img[loading="lazy"]');
       for (let i = 0; i < imgs.length; i += 1) {
         const img = imgs[i];
         if (img.complete && img.naturalWidth) continue;
         const rect = img.getBoundingClientRect();
-        if (rect.top < window.innerHeight + 900) img.loading = "eager";
+        if (rect.top < window.innerHeight + 250 && rect.bottom > -400) img.loading = "eager";
       }
     }
     window.addEventListener("load", loadNearbyImages);
     window.addEventListener("scroll", loadNearbyImages, { passive: true });
+    window.addEventListener("resize", loadNearbyImages);
     setTimeout(loadNearbyImages, 600);
     setTimeout(loadNearbyImages, 2000);
+    setTimeout(loadNearbyImages, 4000);
 
     document.getElementById("articleSearchInput").addEventListener("input", (e) => {
       articleSearchQuery = e.target.value;

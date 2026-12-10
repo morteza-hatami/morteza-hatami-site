@@ -1491,7 +1491,7 @@
       </div>
 
       <div class="about-image-card reveal">
-        <img src="images/img-03.jpg" alt="کارگاه و فرآورده‌های چوبی - مرتضی حاتمی" decoding="async" />
+        <img src="images/img-03.jpg" alt="کارگاه و فرآورده‌های چوبی - مرتضی حاتمی" loading="lazy" decoding="async" />
       </div>
     </div>
   </section>
@@ -1504,7 +1504,7 @@
         <!-- 1 -->
         <article class="field-card reveal">
           <div class="field-card-img-wrap">
-            <img src="images/img-04.jpg" alt="صنایع چوب" decoding="async" />
+            <img src="images/img-04.jpg" alt="صنایع چوب" loading="lazy" decoding="async" />
           </div>
           <div class="field-card-body">
             <h3 class="field-card-title">صنایع چوب</h3>
@@ -1514,7 +1514,7 @@
         <!-- 2 -->
         <article class="field-card reveal">
           <div class="field-card-img-wrap">
-            <img src="images/img-05.jpg" alt="صنایع کاغذ" decoding="async" />
+            <img src="images/img-05.jpg" alt="صنایع کاغذ" loading="lazy" decoding="async" />
           </div>
           <div class="field-card-body">
             <h3 class="field-card-title">صنایع کاغذ</h3>
@@ -1524,7 +1524,7 @@
         <!-- 3 -->
         <article class="field-card reveal">
           <div class="field-card-img-wrap">
-            <img src="images/img-06.jpg" alt="ورق‌های چوبی" decoding="async" />
+            <img src="images/img-06.jpg" alt="ورق‌های چوبی" loading="lazy" decoding="async" />
           </div>
           <div class="field-card-body">
             <h3 class="field-card-title">ورق‌های چوبی</h3>
@@ -1534,7 +1534,7 @@
         <!-- 4 -->
         <article class="field-card reveal">
           <div class="field-card-img-wrap">
-            <img src="images/img-07.jpg" alt="مبلمان و دکوراسیون" decoding="async" />
+            <img src="images/img-07.jpg" alt="مبلمان و دکوراسیون" loading="lazy" decoding="async" />
           </div>
           <div class="field-card-body">
             <h3 class="field-card-title">مبلمان و دکوراسیون</h3>
@@ -1544,7 +1544,7 @@
         <!-- 5 -->
         <article class="field-card reveal">
           <div class="field-card-img-wrap">
-            <img src="images/img-08.jpg" alt="محصولات سلولزی" decoding="async" />
+            <img src="images/img-08.jpg" alt="محصولات سلولزی" loading="lazy" decoding="async" />
           </div>
           <div class="field-card-body">
             <h3 class="field-card-title">محصولات سلولزی</h3>
@@ -3270,18 +3270,20 @@
 
     // عکس‌های نزدیک کادر دید را فوراً لود کن؛ به حافظه‌گر lazy مرورگر تکیه نمی‌کنیم
     function loadNearbyImages() {
-      const imgs = document.querySelectorAll("#articlesGrid img");
+      const imgs = document.querySelectorAll('img[loading="lazy"]');
       for (let i = 0; i < imgs.length; i += 1) {
         const img = imgs[i];
         if (img.complete && img.naturalWidth) continue;
         const rect = img.getBoundingClientRect();
-        if (rect.top < window.innerHeight + 900) img.loading = "eager";
+        if (rect.top < window.innerHeight + 250 && rect.bottom > -400) img.loading = "eager";
       }
     }
     window.addEventListener("load", loadNearbyImages);
     window.addEventListener("scroll", loadNearbyImages, { passive: true });
+    window.addEventListener("resize", loadNearbyImages);
     setTimeout(loadNearbyImages, 600);
     setTimeout(loadNearbyImages, 2000);
+    setTimeout(loadNearbyImages, 4000);
 
     function revealAllHidden() {
       document.querySelectorAll(".reveal.reveal-pending").forEach((el) => {
