@@ -105,10 +105,14 @@ function b64decodeUtf8(value) {
   return dec.decode(bytes);
 }
 
+function hexFromBytes(bytes) {
+  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 function randomHex(byteLength) {
   const bytes = new Uint8Array(byteLength);
   crypto.getRandomValues(bytes);
-  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return hexFromBytes(bytes);
 }
 
 function timingSafeEqual(a, b) {
@@ -122,7 +126,7 @@ function timingSafeEqual(a, b) {
 
 async function sha256Hex(value) {
   const digest = await crypto.subtle.digest("SHA-256", enc.encode(value));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return hexFromBytes(new Uint8Array(digest));
 }
 
 async function hmacB64url(secret, data) {
@@ -138,7 +142,27 @@ async function hmacB64url(secret, data) {
 
 /* --------------------------- credentials ---------------------------- */
 
-function hashCredential(salt, username, password) {
+// رمز با PBKDF2 (۱۰۰٬۰۰۰ دور، SHA-256) هش می‌شود. هش قدیمی SHA-256 هنگام
+// ورود موفق به‌صورت خودکار به همین قالب ارتقا می‌یابد.
+const PBKDF2_ITERATIONS = 100000;
+const MAX_PASSWORD_LENGTH = 200;
+
+async function hashPassword(password, saltHex, iterations) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      salt: enc.encode(saltHex),
+      iterations: Number(iterations) || PBKDF2_ITERATIONS,
+      hash: "SHA-256",
+    },
+    key,
+    256
+  );
+  return hexFromBytes(new Uint8Array(bits));
+}
+
+function legacyHash(salt, username, password) {
   return sha256Hex(`${salt}:${username}:${password}`);
 }
 
@@ -153,22 +177,36 @@ async function loadCredential(env) {
   const username = env.ADMIN_USER || "";
   const password = env.ADMIN_PASS || "";
   if (!username || !password) return null;
-  const salt = randomHex(16);
-  const credential = { username, salt, hash: await hashCredential(salt, username, password) };
-  await env.ARTICLES_KV.put("admin_cred", JSON.stringify(credential));
-  return credential;
+  return saveCredential(env, username, password);
 }
 
 async function saveCredential(env, username, password) {
   const salt = randomHex(16);
-  const credential = { username, salt, hash: await hashCredential(salt, username, password) };
+  const credential = {
+    v: 2,
+    username,
+    salt,
+    iterations: PBKDF2_ITERATIONS,
+    hash: await hashPassword(password, salt, PBKDF2_ITERATIONS),
+  };
   await env.ARTICLES_KV.put("admin_cred", JSON.stringify(credential));
+  await bumpSessionEpoch(env);
   return credential;
+}
+
+async function verifyPassword(credential, password) {
+  if (credential.v === 2) {
+    const hash = await hashPassword(password, credential.salt, credential.iterations);
+    return { ok: timingSafeEqual(hash, credential.hash), needsUpgrade: false };
+  }
+  const hash = await legacyHash(credential.salt, credential.username, password);
+  return { ok: timingSafeEqual(hash, credential.hash), needsUpgrade: true };
 }
 
 function validatePassword(password) {
   const value = String(password || "");
-  if (value.length < 8) return "رمز عبور باید حداقل ۸ کاراکتر باشد.";
+  if (value.length < 12) return "رمز عبور باید حداقل ۱۲ کاراکتر باشد.";
+  if (value.length > MAX_PASSWORD_LENGTH) return "رمز عبور بیش از حد بلند است.";
   if (!/[A-Za-z]/.test(value) || !/[0-9]/.test(value)) {
     return "رمز عبور باید ترکیبی از حرف و رقم باشد.";
   }
@@ -182,9 +220,25 @@ function validateUsername(username) {
   return null;
 }
 
+function hasSessionSecret(env) {
+  return typeof env.SESSION_SECRET === "string" && env.SESSION_SECRET.length >= 32;
+}
+
+async function readSessionEpoch(env) {
+  const value = Number(await env.ARTICLES_KV.get("admin_epoch"));
+  return Number.isFinite(value) ? value : 0;
+}
+
+// با هر تغییر رمز، شمارهٔ نسل نشست بالا می‌رود و همهٔ نشست‌های قبلی باطل می‌شوند.
+async function bumpSessionEpoch(env) {
+  const next = (await readSessionEpoch(env)) + 1;
+  await env.ARTICLES_KV.put("admin_epoch", String(next));
+  return next;
+}
+
 async function makeSessionToken(env, username) {
   const payload = b64urlFromBytes(
-    enc.encode(JSON.stringify({ u: username, exp: Date.now() + SESSION_TTL_MS }))
+    enc.encode(JSON.stringify({ u: username, e: await readSessionEpoch(env), exp: Date.now() + SESSION_TTL_MS }))
   );
   return `${payload}.${await hmacB64url(env.SESSION_SECRET, payload)}`;
 }
@@ -200,6 +254,7 @@ async function readSession(env, request) {
   try {
     const data = JSON.parse(dec.decode(bytesFromB64url(payload)));
     if (!data || typeof data.exp !== "number" || data.exp < Date.now()) return null;
+    if (Number(data.e) !== (await readSessionEpoch(env))) return null;
     return data;
   } catch (e) {
     return null;
@@ -208,8 +263,8 @@ async function readSession(env, request) {
 
 /* ---------------------------- rate limit ---------------------------- */
 
-async function readAttempts(env, ip) {
-  const raw = await env.ARTICLES_KV.get(`rl:${ip}`);
+async function readAttempts(env, key) {
+  const raw = await env.ARTICLES_KV.get(key);
   if (!raw) return { count: 0, until: 0 };
   try {
     const parsed = JSON.parse(raw);
@@ -219,8 +274,31 @@ async function readAttempts(env, ip) {
   }
 }
 
-async function writeAttempts(env, ip, state) {
-  await env.ARTICLES_KV.put(`rl:${ip}`, JSON.stringify(state), { expirationTtl: 3600 });
+async function writeAttempts(env, key, state) {
+  await env.ARTICLES_KV.put(key, JSON.stringify(state), { expirationTtl: 3600 });
+}
+
+// قفل روی ترکیب IP و نام کاربری، و هم‌زمان روی خود IP.
+async function loginAttemptKeys(ip, username) {
+  const keys = [`rl:ip:${ip}`];
+  if (username) {
+    const userKey = (await sha256Hex(username.toLowerCase())).slice(0, 24);
+    keys.push(`rl:u:${ip}:${userKey}`);
+  }
+  return keys;
+}
+
+async function clearAttempts(env, keys) {
+  for (const key of keys) await writeAttempts(env, key, { count: 0, until: 0 });
+}
+
+async function noteFailure(env, keys) {
+  for (const key of keys) {
+    const state = await readAttempts(env, key);
+    const count = state.count + 1;
+    const until = count >= MAX_FAILED_ATTEMPTS ? Date.now() + LOCK_MS : 0;
+    await writeAttempts(env, key, { count: until ? 0 : count, until });
+  }
 }
 
 /* ------------------------- GitHub publishing ------------------------ */
@@ -454,9 +532,7 @@ function renderArticlePage(art, allArticles) {
 <meta property="og:site_name" content="مرتضی حاتمی" />
 ${image ? `<meta property="og:image" content="${image}" />` : ""}
 <meta name="twitter:card" content="summary_large_image" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../fonts/fonts.css" />
 <script type="application/ld+json">${jsonLd}</script>
 <script type="application/ld+json">${breadcrumbLd}</script>
 <style>
@@ -464,11 +540,13 @@ ${image ? `<meta property="og:image" content="${image}" />` : ""}
   * { box-sizing:border-box; }
   body { margin:0; background:var(--paper); color:var(--text); font-family:Vazirmatn, system-ui, sans-serif; line-height:1.95; font-size:17px; }
   a { color:var(--forest); }
-  header.site { background:var(--forest); color:#fff; padding:18px 0; }
+  header.site { background:var(--forest); color:#fff; padding:16px 0; }
   .wrap { max-width:820px; margin:0 auto; padding:0 20px; }
-  header.site .wrap { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+  header.site .wrap { display:flex; justify-content:space-between; align-items:center; gap:10px 16px; flex-wrap:wrap; }
   header.site a { color:#fff; text-decoration:none; font-weight:700; }
-  header.site nav a { font-weight:500; font-size:.9rem; opacity:.9; margin-inline-start:14px; }
+  header.site nav { display:flex; align-items:center; gap:8px; }
+  header.site nav a { font-weight:500; font-size:.85rem; line-height:1; opacity:1; margin:0; padding:7px 12px; border:1px solid rgba(255,255,255,.28); border-radius:999px; white-space:nowrap; transition:background .2s ease, border-color .2s ease; }
+  header.site nav a:hover { background:rgba(255,255,255,.12); border-color:rgba(255,255,255,.5); }
   main { padding:26px 0 40px; }
   .crumbs { font-size:.82rem; color:var(--muted); margin-bottom:14px; }
   .crumbs a { color:var(--muted); text-decoration:none; }
@@ -476,7 +554,7 @@ ${image ? `<meta property="og:image" content="${image}" />` : ""}
   h1 { font-size:1.85rem; line-height:1.6; margin:12px 0; color:var(--forest); }
   .meta { color:var(--muted); font-size:.85rem; margin-bottom:18px; }
   figure { margin:0 0 22px; }
-  figure img { width:100%; border-radius:14px; display:block; }
+  figure img { width:100%; height:auto; max-width:100%; object-fit:cover; border-radius:14px; display:block; }
   article h2 { font-size:1.25rem; margin:26px 0 10px; color:var(--forest); }
   article p { margin:0 0 14px; text-align:justify; }
   article ul { margin:0 0 14px; padding-inline-start:22px; }
@@ -487,7 +565,7 @@ ${image ? `<meta property="og:image" content="${image}" />` : ""}
   .related h2 { font-size:1.05rem; margin:0 0 10px; }
   .related ul { margin:0; padding-inline-start:20px; }
   footer.site { background:var(--forest); color:#dfe5db; padding:22px 0; font-size:.85rem; }
-  @media (max-width:600px){ h1{font-size:1.45rem;} body{font-size:16px;} }
+  @media (max-width:600px){ h1{font-size:1.45rem;} body{font-size:16px;} header.site{padding:12px 0;} header.site .wrap{gap:8px 12px;} header.site a{font-size:.95rem;} header.site nav{gap:6px;} header.site nav a{font-size:.78rem; padding:6px 10px;} }
 </style>
 </head>
 <body>
@@ -635,34 +713,42 @@ async function syncPagesBatch(env) {
 /* ------------------------------ routes ------------------------------ */
 
 async function handleLogin(env, body, ip, origin) {
-  const state = await readAttempts(env, ip);
-  if (state.until && Date.now() < state.until) {
-    const seconds = Math.ceil((state.until - Date.now()) / 1000);
+  const username = String(body.username || "").trim().slice(0, 60);
+  const password = String(body.password || "").slice(0, MAX_PASSWORD_LENGTH);
+  const keys = await loginAttemptKeys(ip, username);
+
+  let lockedUntil = 0;
+  for (const key of keys) {
+    const state = await readAttempts(env, key);
+    if (state.until > lockedUntil) lockedUntil = state.until;
+  }
+  if (lockedUntil && Date.now() < lockedUntil) {
+    const seconds = Math.ceil((lockedUntil - Date.now()) / 1000);
     return json({ error: "locked", seconds }, 429, origin);
   }
 
   const credential = await loadCredential(env);
   if (!credential) return json({ error: "not_configured" }, 500, origin);
 
-  const username = String(body.username || "").trim();
-  const password = String(body.password || "");
-  const entered = await hashCredential(credential.salt, username, password);
+  const userOk = timingSafeEqual(username, credential.username);
+  const check = await verifyPassword(credential, password);
 
-  if (timingSafeEqual(entered, credential.hash)) {
-    await writeAttempts(env, ip, { count: 0, until: 0 });
+  if (userOk && check.ok) {
+    await clearAttempts(env, keys);
+    if (check.needsUpgrade) await saveCredential(env, credential.username, password);
     const token = await makeSessionToken(env, credential.username);
     return json({ ok: true, token, username: credential.username, expiresInMs: SESSION_TTL_MS }, 200, origin);
   }
 
-  const count = state.count + 1;
-  const until = count >= MAX_FAILED_ATTEMPTS ? Date.now() + LOCK_MS : 0;
-  await writeAttempts(env, ip, { count: until ? 0 : count, until });
-  return json({ error: "bad_credentials", attemptsLeft: Math.max(0, MAX_FAILED_ATTEMPTS - count) }, 401, origin);
+  await noteFailure(env, keys);
+  const state = await readAttempts(env, keys[0]);
+  const attemptsLeft = state.until ? 0 : Math.max(0, MAX_FAILED_ATTEMPTS - state.count);
+  return json({ error: "bad_credentials", attemptsLeft }, 401, origin);
 }
 
 async function handleChangeCredential(env, body, origin) {
   const username = String(body.username || "").trim();
-  const password = String(body.password || "");
+  const password = String(body.password || "").slice(0, MAX_PASSWORD_LENGTH);
   const usernameError = validateUsername(username);
   if (usernameError) return json({ error: "invalid_username", message: usernameError }, 400, origin);
   const passwordError = validatePassword(password);
@@ -784,6 +870,10 @@ export default {
     try {
       if (url.pathname === "/api/health") {
         return json({ ok: true, time: new Date().toISOString() }, 200, origin);
+      }
+
+      if (!hasSessionSecret(env)) {
+        return json({ error: "not_configured" }, 500, origin);
       }
 
       if (url.pathname === "/api/login" && request.method === "POST") {

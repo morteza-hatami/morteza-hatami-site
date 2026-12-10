@@ -8,7 +8,7 @@
   <meta name="keywords" content="مرتضی حاتمی, کارشناس رسمی صنایع چوب و کاغذ, کارشناسی چوب, کارشناسی کاغذ, ارزش گذاری چوب و MDF, کارشناس رسمی دادگستری چوب" />
   <meta name="author" content="مرتضی حاتمی" />
   <meta name="robots" content="index, follow" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://cms.mortezahatami.ir; object-src 'none'; base-uri 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://cms.mortezahatami.ir; object-src 'none'; base-uri 'self';" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="fa_IR" />
   <meta property="og:title" content="مرتضی حاتمی | کارشناس رسمی صنایع چوب و کاغذ" />
@@ -27,10 +27,8 @@
   }
   </script>
 
-  <!-- Fonts: Vazirmatn + Playfair Display -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- Fonts: Vazirmatn + Playfair Display (self-hosted in fonts/) -->
+  <link rel="stylesheet" href="fonts/fonts.css" />
 
   <style>
     :root {
@@ -1927,11 +1925,11 @@
           </div>
           <div>
             <label class="form-label" for="newAdminPass" style="font-size:0.78rem;">رمز عبور جدید</label>
-            <input type="password" id="newAdminPass" class="form-control" minlength="4" placeholder="رمز جدید" dir="ltr" required />
+            <input type="password" id="newAdminPass" class="form-control" minlength="12" placeholder="رمز جدید (حداقل ۱۲ کاراکتر)" dir="ltr" required />
           </div>
           <div>
             <label class="form-label" for="confirmAdminPass" style="font-size:0.78rem;">تکرار رمز عبور جدید</label>
-            <input type="password" id="confirmAdminPass" class="form-control" minlength="4" placeholder="تکرار رمز" dir="ltr" required />
+            <input type="password" id="confirmAdminPass" class="form-control" minlength="12" placeholder="تکرار رمز" dir="ltr" required />
           </div>
           <button type="submit" class="btn-gold" style="padding:10px 16px; font-size:0.84rem;">ذخیره تغییرات</button>
         </form>
@@ -2972,16 +2970,16 @@
 
     // Event Listeners
     document.addEventListener("DOMContentLoaded", () => {
-      loadArticles();
-      renderArticles();
+      loadArticles().then(() => {
+        renderArticles();
+        const requestedArticle = new URLSearchParams(window.location.search).get("article");
+        if (requestedArticle) openArticleReader(requestedArticle);
+      });
       updateAdminUI();
       loadGallery();
       renderGallerySelect(DEFAULT_ARTICLES[0].image);
       renderUploadedGalleryList();
       updateImagePreviewBox(DEFAULT_ARTICLES[0].image, "تصویر پیش‌فرض");
-
-      const requestedArticle = new URLSearchParams(window.location.search).get("article");
-      if (requestedArticle) openArticleReader(requestedArticle);
 
       if (window.location.hash === "#admin") {
         if (isAdminAuthenticated()) openSeoStudio();
@@ -3087,7 +3085,7 @@
           msgEl.style.display = "block";
         };
         if (newUser.length < 3) return showError("نام کاربری باید حداقل ۳ کاراکتر باشد.");
-        if (p1.length < 8) return showError("رمز عبور باید حداقل ۸ کاراکتر باشد.");
+        if (p1.length < 12) return showError("رمز عبور باید حداقل ۱۲ کاراکتر باشد.");
         if (!/[A-Za-z]/.test(p1) || !/[0-9]/.test(p1)) return showError("رمز عبور باید ترکیبی از حرف و رقم باشد.");
         if (p1 !== p2) return showError("رمز عبور جدید و تکرار آن یکسان نیستند.");
         try {
