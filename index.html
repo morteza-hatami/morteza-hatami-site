@@ -1643,7 +1643,7 @@
         <div class="articles-grid" id="articlesGrid">
         <a class="article-card" href="articles/plywood-selection-guide.html">
           <div class="article-thumb">
-            <img src="images/upload-428a714f9cd38c3a.jpeg" alt="تخته چندلا (پلی‌وود) چیست؛ راهنمای انتخاب برای کابینت و مبلمان" decoding="async" />
+            <img src="images/upload-428a714f9cd38c3a.jpeg" alt="تخته چندلا (پلی‌وود) چیست؛ راهنمای انتخاب برای کابینت و مبلمان" loading="lazy" decoding="async" />
             <span class="article-seo-badge">ورق‌های چوبی (MDF و نئوپان)</span>
           </div>
           <div class="article-body">
@@ -1653,7 +1653,7 @@
         </a>
         <a class="article-card" href="articles/hpl-vs-melamine.html">
           <div class="article-thumb">
-            <img src="images/upload-316bf4abeb004fe5.jpeg" alt="تفاوت لمینت HPL و ملامین در مبلمان؛ کدام برای کدام کاربرد؟" decoding="async" />
+            <img src="images/upload-316bf4abeb004fe5.jpeg" alt="تفاوت لمینت HPL و ملامین در مبلمان؛ کدام برای کدام کاربرد؟" loading="lazy" decoding="async" />
             <span class="article-seo-badge">مبلمان و دکوراسیون</span>
           </div>
           <div class="article-body">
@@ -1663,7 +1663,7 @@
         </a>
         <a class="article-card" href="articles/tfavt-mdf-hdf-v-nyvpan-kdam-vrgh-bray-kdam-karbrd.html">
           <div class="article-thumb">
-            <img src="images/img-10.jpg" alt="تفاوت MDF، HDF و نئوپان؛ کدام ورق برای کدام کاربرد؟" decoding="async" />
+            <img src="images/img-10.jpg" alt="تفاوت MDF، HDF و نئوپان؛ کدام ورق برای کدام کاربرد؟" loading="lazy" decoding="async" />
             <span class="article-seo-badge">ورق‌های چوبی (MDF و نئوپان)</span>
           </div>
           <div class="article-body">
@@ -2471,8 +2471,8 @@
       } catch (e) {}
       // 2) baked fallback
       if (!articles.length) articles = [...DEFAULT_ARTICLES];
-      // 3) fresh list from the server, in the background (short timeout inside cmsRequest)
-      refreshArticlesFromServer();
+      // 3) only the signed-in admin panel talks to the server; visitors never wait for it
+      if (cmsToken()) refreshArticlesFromServer();
     }
 
     async function refreshArticlesFromServer() {
@@ -2536,7 +2536,7 @@
         return `
         <a class="article-card" href="articles/${encodeURIComponent(art.slug || art.id)}.html">
           <div class="article-thumb">
-            <img src="${safeImg}" alt="${escapeHtml(art.title)}" decoding="async" />
+            <img src="${safeImg}" alt="${escapeHtml(art.title)}" loading="lazy" decoding="async" />
             <span class="article-seo-badge">${escapeHtml(art.category || 'مقاله تخصصی')}</span>
           </div>
           <div class="article-body">
@@ -3267,6 +3267,21 @@
         revealEls.forEach((el) => el.classList.add("visible"));
       }
     });
+
+    // عکس‌های نزدیک کادر دید را فوراً لود کن؛ به حافظه‌گر lazy مرورگر تکیه نمی‌کنیم
+    function loadNearbyImages() {
+      const imgs = document.querySelectorAll("#articlesGrid img");
+      for (let i = 0; i < imgs.length; i += 1) {
+        const img = imgs[i];
+        if (img.complete && img.naturalWidth) continue;
+        const rect = img.getBoundingClientRect();
+        if (rect.top < window.innerHeight + 900) img.loading = "eager";
+      }
+    }
+    window.addEventListener("load", loadNearbyImages);
+    window.addEventListener("scroll", loadNearbyImages, { passive: true });
+    setTimeout(loadNearbyImages, 600);
+    setTimeout(loadNearbyImages, 2000);
 
     function revealAllHidden() {
       document.querySelectorAll(".reveal.reveal-pending").forEach((el) => {
