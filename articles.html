@@ -680,28 +680,34 @@
       return DEFAULT_ARTICLES[0].image;
     }
 
+    async function fetchJson(url) {
+      // سقف زمانی: اگر سرور در دسترس نباشد (مثلاً شبکه بدون پاسخ) صفحه بلوکه نمی‌شود
+      const controller = typeof AbortController === "function" ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 4000) : null;
+      try {
+        const res = await fetch(url, { cache: "no-store", signal: controller ? controller.signal : undefined });
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (e) {
+        return null;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+
     async function loadArticles() {
-      try {
-        const res = await fetch("https://cms.mortezahatami.ir/api/articles", { cache: "no-store" });
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data.articles) && data.articles.length) {
-            articles = data.articles.map((a) => ({ ...a, image: sanitizeImageSrc(a.image) }));
-            return;
-          }
-        }
-      } catch (e) {}
-      try {
-        const res = await fetch("articles.json", { cache: "no-store" });
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data) && data.length) {
-            articles = data.map((a) => ({ ...a, image: sanitizeImageSrc(a.image) }));
-            return;
-          }
-        }
-      } catch (e) {}
-      articles = [...DEFAULT_ARTICLES];
+      // 1) static copy on the same host (always fast, works everywhere)
+      const local = await fetchJson("articles.json");
+      if (Array.isArray(local) && local.length) {
+        articles = local.map((a) => ({ ...a, image: sanitizeImageSrc(a.image) }));
+      }
+      renderArticles();
+      // 2) fresh list from the server; if the network blocks it, the page stays usable
+      const data = await fetchJson("https://cms.mortezahatami.ir/api/articles");
+      if (data && Array.isArray(data.articles) && data.articles.length) {
+        articles = data.articles.map((a) => ({ ...a, image: sanitizeImageSrc(a.image) }));
+        renderArticles();
+      }
     }
 
     function articleTimestamp(art) {
@@ -766,7 +772,7 @@
         .join("");
     }
 
-    loadArticles().then(renderArticles);
+    loadArticles();
 
     document.getElementById("articleSearchInput").addEventListener("input", (e) => {
       articleSearchQuery = e.target.value;

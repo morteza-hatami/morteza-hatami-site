@@ -2357,17 +2357,23 @@
       const headers = { "content-type": "application/json" };
       const token = cmsToken();
       if (token) headers.authorization = "Bearer " + token;
+      // سقف زمانی: اگر سرور در دسترس نباشد (مثلاً شبکه بدون پاسخ) درخواست رها نمی‌شود
+      const controller = typeof AbortController === "function" ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 8000) : null;
       let res;
       try {
         res = await fetch(CMS_API + pathname, {
           method: opts.method || "GET",
           headers,
-          body: opts.body ? JSON.stringify(opts.body) : undefined
+          body: opts.body ? JSON.stringify(opts.body) : undefined,
+          signal: controller ? controller.signal : undefined
         });
       } catch (netError) {
         const error = new Error("network_error");
         error.data = { error: "network_error" };
         throw error;
+      } finally {
+        if (timer) clearTimeout(timer);
       }
       let data = null;
       try {
@@ -2423,16 +2429,7 @@
 
     const STORAGE_KEY_IMG_REV = "pub-mxgbp71j";
     async function loadArticles() {
-      // 1) list from the server (always fresh)
-      try {
-        const data = await cmsRequest("/api/articles", {});
-        if (data && Array.isArray(data.articles) && data.articles.length) {
-          articles = data.articles.map((a) => ({ ...a, image: sanitizeImageSrc(a.image) }));
-          saveArticles();
-          return;
-        }
-      } catch (e) {}
-      // 2) static copy committed with the site
+      // 1) static copy committed with the site (same host, always fast)
       try {
         const res = await fetch("articles.json", { cache: "no-store" });
         if (res.ok) {
@@ -2440,12 +2437,24 @@
           if (Array.isArray(data) && data.length) {
             articles = data.map((a) => ({ ...a, image: sanitizeImageSrc(a.image) }));
             saveArticles();
-            return;
           }
         }
       } catch (e) {}
-      // 3) baked fallback
-      articles = [...DEFAULT_ARTICLES];
+      // 2) baked fallback
+      if (!articles.length) articles = [...DEFAULT_ARTICLES];
+      // 3) fresh list from the server, in the background (short timeout inside cmsRequest)
+      refreshArticlesFromServer();
+    }
+
+    async function refreshArticlesFromServer() {
+      try {
+        const data = await cmsRequest("/api/articles", {});
+        if (data && Array.isArray(data.articles) && data.articles.length) {
+          articles = data.articles.map((a) => ({ ...a, image: sanitizeImageSrc(a.image) }));
+          saveArticles();
+          renderArticles();
+        }
+      } catch (e) {}
     }
 
     function saveArticles() {
@@ -3223,10 +3232,19 @@
           }
           observer.observe(el);
         });
+        // محافظ: اگر مرورگر یا وب‌ویو رویداد اسکرول را گزارش نکند، محتوا پنهان نمی‌ماند
+        setTimeout(revealAllHidden, 1800);
       } else {
         revealEls.forEach((el) => el.classList.add("visible"));
       }
     });
+
+    function revealAllHidden() {
+      document.querySelectorAll(".reveal.reveal-pending").forEach((el) => {
+        el.classList.remove("reveal-pending");
+        el.classList.add("visible");
+      });
+    }
 
     function animateCounter(el) {
       const target = parseInt(el.dataset.target, 10);
