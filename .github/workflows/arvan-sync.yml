@@ -1,0 +1,44 @@
+name: Sync site to Arvan Cloud Storage
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: arvan-sync
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sync files to bucket
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.ARVAN_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.ARVAN_SECRET_KEY }}
+          AWS_DEFAULT_REGION: ir-central1
+          ENDPOINT: https://s3.ir-central1.arvanstorage.ir
+          BUCKET: s3://mortezahatami-site
+        run: |
+          set -euo pipefail
+
+          # 1) همه فایل‌ها، بدون پاک‌کردن فایل‌های موجود
+          aws s3 sync . "$BUCKET/" --endpoint-url "$ENDPOINT" --no-progress \
+            --exclude ".git/*" \
+            --exclude ".github/*" \
+            --exclude "worker/*" \
+            --exclude "CNAME" \
+            --cache-control "public, max-age=600"
+
+          # 2) فونت‌ها با نوع درست و کش طولانی
+          aws s3 cp fonts "$BUCKET/fonts/" --recursive --endpoint-url "$ENDPOINT" --no-progress \
+            --exclude "*" --include "*.woff2" \
+            --content-type "font/woff2" \
+            --cache-control "public, max-age=31536000, immutable"
+
+          # 3) عکس‌ها با کش طولانی
+          aws s3 cp images "$BUCKET/images/" --recursive --endpoint-url "$ENDPOINT" --no-progress \
+            --cache-control "public, max-age=31536000, immutable"
