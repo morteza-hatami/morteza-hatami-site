@@ -30,7 +30,9 @@ const sha256 = (b) => createHash("sha256").update(b).digest("hex");
 const hmac = (k, s) => createHmac("sha256", k).update(s).digest();
 
 function fail(message) {
-  console.log(`::error::${message}`);
+  // ASCII-only annotation so GitHub always shows it, plus readable console output.
+  const hex = Buffer.from(message, "utf8").toString("hex").slice(0, 900);
+  console.log(`::error::ARVAN_SYNC_FAILED hex=${hex}`);
   console.error(message);
   process.exit(1);
 }
