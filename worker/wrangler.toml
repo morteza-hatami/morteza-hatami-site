@@ -2,10 +2,9 @@ name = "mh-cms"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
-# پنل ادمین از این آدرس با ورکر صحبت می‌کند (workers.dev در ایران باز نیست).
-[[routes]]
-pattern = "cms.mortezahatami.ir"
-custom_domain = true
+# دامنهٔ mortezahatami.ir روی DNS آروان است، پس ورکر روی خود workers.dev می‌ماند.
+# آدرس cms.mortezahatami.ir در پنل آروان با CNAME به این ورکر وصل می‌شود و
+# هدر هاست به مقصد (workers.dev) فرستاده می‌شود.
 
 # پس از ساخت KV با: wrangler kv namespace create ARTICLES_KV
 # شناسهٔ خروجی را اینجا بگذارید.
