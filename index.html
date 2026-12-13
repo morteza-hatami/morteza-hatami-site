@@ -8,7 +8,7 @@
   <meta name="keywords" content="مرتضی حاتمی, کارشناس رسمی صنایع چوب و کاغذ, کارشناسی چوب, کارشناسی کاغذ, ارزش گذاری چوب و MDF, کارشناس رسمی دادگستری چوب" />
   <meta name="author" content="مرتضی حاتمی" />
   <meta name="robots" content="index, follow" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://mh-cms.morteza-hatami.workers.dev; object-src 'none'; base-uri 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self';" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="fa_IR" />
   <meta property="og:title" content="مرتضی حاتمی | کارشناس رسمی صنایع چوب و کاغذ" />
@@ -1737,50 +1737,12 @@
     تمامی حقوق مادی و معنوی این وبسایت متعلق به مرتضی حاتمی می‌باشد. &nbsp;|&nbsp; طراحی و توسعه: <a href="https://sadrahatami.github.io" target="_blank" rel="noopener noreferrer" style="color: var(--gold); font-weight: 700; text-decoration: none; border-bottom: 1px dashed rgba(212, 180, 117, 0.65); padding-bottom: 1px;">SadraHatami</a>
   </div>
 
-  <!-- Floating Admin Bar (Visible only when Admin is logged in) -->
+  <!-- نوار میان‌بر پنل -->
   <div class="admin-floating-bar" id="adminFloatingBar">
-    <span>🟢 ادمین وارد شده است</span>
+    <span>🖊 حالت ویرایش محلی</span>
     <button type="button" class="btn-gold" style="padding: 5px 14px; font-size: 0.8rem;" onclick="openSeoStudio()">
-      + آپلود مقاله سئو
+      + مقاله جدید
     </button>
-    <button type="button" onclick="logoutAdmin()" style="background:transparent; border:none; color:#FCA5A5; cursor:pointer; font-family:inherit; font-size:0.8rem;">
-      خروج
-    </button>
-  </div>
-
-  <!-- 1. Modal: Admin Login -->
-  <div class="modal-backdrop" id="adminLoginModal" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">
-    <div class="modal-box" style="max-width: 420px;">
-      <button type="button" class="modal-close" onclick="closeModal('adminLoginModal')" aria-label="بستن">×</button>
-      <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
-        <div style="width:38px; height:38px; border-radius:10px; background:var(--forest-mid); color:var(--gold); display:flex; align-items:center; justify-content:center;">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        </div>
-        <div>
-          <h3 id="loginModalTitle" style="font-size: 1.25rem; font-weight: 800; color: var(--forest-dark);">
-            ورود به پنل مدیریت
-          </h3>
-          <p style="font-size: 0.78rem; color: var(--text-muted);">
-            مدیریت مقالات و محتوای وبسایت
-          </p>
-        </div>
-      </div>
-
-      <form id="adminLoginForm" autocomplete="off" style="margin-top:16px;">
-        <div class="form-group">
-          <label class="form-label" for="adminUser">نام کاربری مدیر</label>
-          <input type="text" id="adminUser" class="form-control" placeholder="نام کاربری را وارد کنید" required dir="ltr" />
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="adminPass">رمز عبور مدیر</label>
-          <input type="password" id="adminPass" class="form-control" placeholder="••••••••••••" required dir="ltr" />
-        </div>
-        <p id="loginErrorMsg" style="color:#DC2626; background:#FEF2F2; border:1px solid #FECACA; padding:8px 12px; border-radius:8px; font-size:0.8rem; margin-bottom:12px; display:none;"></p>
-        <button type="submit" id="loginSubmitBtn" class="btn-forest" style="width:100%; justify-content:center;">
-          ورود به پنل مدیریت مقالات
-        </button>
-      </form>
-    </div>
   </div>
 
   <!-- 2. Modal: Admin SEO Article Studio -->
@@ -1802,9 +1764,6 @@
           </button>
           <button type="button" onclick="exportArticlesJson()" class="btn-gold" style="padding:7px 12px; font-size:0.78rem;">
             پشتیبان JSON
-          </button>
-          <button type="button" onclick="logoutAdmin()" style="padding:7px 12px; font-size:0.78rem; border-radius:10px; border:1px solid #DC2626; color:#DC2626; background:#FFF; cursor:pointer; font-family:inherit;">
-            خروج امن
           </button>
         </div>
       </div>
@@ -1926,8 +1885,11 @@
 
         <div style="display:flex; gap:10px;">
           <button type="submit" id="publishSubmitBtn" class="btn-forest" style="flex:1; justify-content:center; padding:13px;">
-            انتشار فوری مقاله در سایت
+            ذخیره مقاله در این مرورگر
           </button>
+          <p style="font-size:0.8rem; color:var(--text-muted); margin:8px 0 0; line-height:1.8;">
+            مقاله فقط در همین مرورگر ذخیره می‌شود. برای انتشار روی سایت، «دانلود فایل HTML نهایی سایت» را بزنید و فایل را در هاست آپلود کنید.
+          </p>
           <button type="button" id="cancelEditBtn" onclick="resetArticleForm()" style="display:none; padding:13px 18px; border-radius:12px; border:1px solid var(--border-soft); background:#FFF; cursor:pointer; font-family:inherit; font-weight:600;">
             انصراف از ویرایش
           </button>
@@ -1942,29 +1904,10 @@
         <div id="adminArticlesList" style="display:flex; flex-direction:column; gap:8px;"></div>
       </div>
 
-      <!-- Security Settings: Change Admin Username & Password -->
-      <div style="margin-top:24px; padding-top:18px; border-top:1px solid var(--border-soft);">
-        <h4 style="font-size:0.96rem; font-weight:800; color:var(--forest-dark); margin-bottom:10px;">
-          تنظیمات حساب مدیریت (تغییر نام کاربری و رمز عبور)
-        </h4>
-        <form id="changePassForm" style="display:grid; grid-template-columns: 1fr 1fr 1fr auto; gap:10px; align-items:end;">
-          <div>
-            <label class="form-label" for="newAdminUser" style="font-size:0.78rem;">نام کاربری جدید</label>
-            <input type="text" id="newAdminUser" class="form-control" minlength="3" placeholder="مثلاً: admin" dir="ltr" required />
-          </div>
-          <div>
-            <label class="form-label" for="newAdminPass" style="font-size:0.78rem;">رمز عبور جدید</label>
-            <input type="password" id="newAdminPass" class="form-control" minlength="12" placeholder="رمز جدید (حداقل ۱۲ کاراکتر)" dir="ltr" required />
-          </div>
-          <div>
-            <label class="form-label" for="confirmAdminPass" style="font-size:0.78rem;">تکرار رمز عبور جدید</label>
-            <input type="password" id="confirmAdminPass" class="form-control" minlength="12" placeholder="تکرار رمز" dir="ltr" required />
-          </div>
-          <button type="submit" class="btn-gold" style="padding:10px 16px; font-size:0.84rem;">ذخیره تغییرات</button>
-        </form>
-        <p id="passChangeMsg" style="font-size:0.78rem; margin-top:6px; display:none;"></p>
-      </div>
     </div>
+  </div>
+
+  <!-- 3. Modal    </div>
   </div>
 
   <!-- 3. Modal: Full SEO Article Reader -->
@@ -2368,79 +2311,13 @@
 ];
 
     const STORAGE_KEY_ARTICLES = "mh_wood_paper_articles_v2";
-    const SESSION_KEY_ADMIN = "mh_wood_paper_admin_session_v2";
-    // ---------- پنل ادمین: ارتباط با سرور (Cloudflare Worker) ----------
-    const CMS_API = "https://mh-cms.morteza-hatami.workers.dev";
-    const SESSION_KEY_TOKEN = "mh_wood_paper_admin_token_v1";
-
-    function cmsToken() {
-      try {
-        return sessionStorage.getItem(SESSION_KEY_TOKEN) || "";
-      } catch (e) {
-        return "";
-      }
-    }
-
-    async function cmsRequest(pathname, options) {
-      const opts = options || {};
-      const headers = { "content-type": "application/json" };
-      const token = cmsToken();
-      if (token) headers.authorization = "Bearer " + token;
-      // سقف زمانی: اگر سرور در دسترس نباشد (مثلاً شبکه بدون پاسخ) درخواست رها نمی‌شود
-      const controller = typeof AbortController === "function" ? new AbortController() : null;
-      const timer = controller ? setTimeout(() => controller.abort(), 8000) : null;
-      let res;
-      try {
-        res = await fetch(CMS_API + pathname, {
-          method: opts.method || "GET",
-          headers,
-          body: opts.body ? JSON.stringify(opts.body) : undefined,
-          signal: controller ? controller.signal : undefined
-        });
-      } catch (netError) {
-        const error = new Error("network_error");
-        error.data = { error: "network_error" };
-        throw error;
-      } finally {
-        if (timer) clearTimeout(timer);
-      }
-      let data = null;
-      try {
-        data = await res.json();
-      } catch (e) {}
-      if (!res.ok) {
-        const error = new Error((data && (data.message || data.error)) || "http_" + res.status);
-        error.status = res.status;
-        error.data = data || {};
-        throw error;
-      }
-      return data || {};
-    }
-
-    // rebuilds article pages, sitemap and robots in small batches until finished
-    async function syncArticlePages() {
-      for (let i = 0; i < 200; i += 1) {
-        const res = await cmsRequest("/api/sync-pages", { method: "POST", body: {} });
-        if (!res || res.done) return res;
-      }
-      return null;
-    }
-
     let articles = [];
     let articleSearchQuery = "";
     let currentEncodedImage = DEFAULT_ARTICLES[0].image;
 
+    // پنل کاملاً محلی است: نه ورودی لازم است، نه سروری.
     function isAdminAuthenticated() {
-      try {
-        const raw = sessionStorage.getItem(SESSION_KEY_ADMIN);
-        if (!raw) return false;
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.auth === true && Date.now() < parsed.expiresAt) {
-          return true;
-        }
-        sessionStorage.removeItem(SESSION_KEY_ADMIN);
-      } catch (e) {}
-      return false;
+      return true;
     }
 
     function sanitizeImageSrc(src) {
@@ -2471,19 +2348,6 @@
       } catch (e) {}
       // 2) baked fallback
       if (!articles.length) articles = [...DEFAULT_ARTICLES];
-      // 3) only the signed-in admin panel talks to the server; visitors never wait for it
-      if (cmsToken()) refreshArticlesFromServer();
-    }
-
-    async function refreshArticlesFromServer() {
-      try {
-        const data = await cmsRequest("/api/articles", {});
-        if (data && Array.isArray(data.articles) && data.articles.length) {
-          articles = data.articles.map((a) => ({ ...a, image: sanitizeImageSrc(a.image) }));
-          saveArticles();
-          renderArticles();
-        }
-      } catch (e) {}
     }
 
     function saveArticles() {
@@ -2696,18 +2560,7 @@
     }
 
     function openSeoStudio() {
-      if (!isAdminAuthenticated()) {
-        openModal("adminLoginModal");
-        return;
-      }
       openModal("seoStudioModal");
-    }
-
-    function logoutAdmin() {
-      sessionStorage.removeItem(SESSION_KEY_ADMIN);
-      sessionStorage.removeItem(SESSION_KEY_TOKEN);
-      updateAdminUI();
-      closeModal("seoStudioModal");
     }
 
     function editArticle(id) {
@@ -2732,7 +2585,7 @@
     function resetArticleForm() {
       document.getElementById("seoArticleForm").reset();
       document.getElementById("editingArticleId").value = "";
-      document.getElementById("publishSubmitBtn").textContent = "انتشار فوری مقاله در سایت";
+      document.getElementById("publishSubmitBtn").textContent = "ذخیره مقاله در این مرورگر";
       document.getElementById("cancelEditBtn").style.display = "none";
       const preset = resolveGalleryValue(document.getElementById("artPresetImg").value);
       updateImagePreviewBox(preset, "تصویر گالری سایت");
@@ -2742,16 +2595,7 @@
     async function deleteArticle(id) {
       if (!isAdminAuthenticated()) return;
       if (!confirm("آیا از حذف این مقاله مطمئن هستید؟")) return;
-      const nextArticles = articles.filter((a) => a.id !== id);
-      try {
-        await cmsRequest("/api/publish", { method: "POST", body: { removeId: id } });
-        await syncArticlePages();
-      } catch (err) {
-        const d = err.data || {};
-        alert("حذف در سایت انجام نشد: " + (d.message || d.error || err.message || "خطای نامشخص"));
-        return;
-      }
-      articles = nextArticles;
+      articles = articles.filter((a) => a.id !== id);
       saveArticles();
       renderArticles();
     }
@@ -2958,10 +2802,6 @@
     }
 
     function addGalleryImage() {
-      if (!isAdminAuthenticated()) {
-        openModal("adminLoginModal");
-        return;
-      }
       const nameEl = document.getElementById("galleryImgName");
       const fileEl = document.getElementById("galleryImgFile");
       const file = fileEl && fileEl.files ? fileEl.files[0] : null;
@@ -3019,10 +2859,7 @@
       renderUploadedGalleryList();
       updateImagePreviewBox(DEFAULT_ARTICLES[0].image, "تصویر پیش‌فرض");
 
-      if (window.location.hash === "#admin") {
-        if (isAdminAuthenticated()) openSeoStudio();
-        else openModal("adminLoginModal");
-      }
+      if (window.location.hash === "#admin") openSeoStudio();
 
       // Sticky Header Shadow
       const header = document.getElementById("mainHeader");
@@ -3050,11 +2887,7 @@
       // Admin Button Click
       document.getElementById("openAdminBtn").addEventListener("click", () => {
         document.getElementById("navLinks").classList.remove("mobile-open");
-        if (isAdminAuthenticated()) {
-          openSeoStudio();
-        } else {
-          openModal("adminLoginModal");
-        }
+        openSeoStudio();
       });
 
       document.getElementById("quickAddSeoArticleBtn").addEventListener("click", openSeoStudio);
@@ -3062,85 +2895,6 @@
       document.getElementById("articleSearchInput").addEventListener("input", (e) => {
         articleSearchQuery = e.target.value;
         renderArticles();
-      });
-
-      // Admin Login via Cloudflare Worker (hash stored on the server)
-      document.getElementById("adminLoginForm").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const errEl = document.getElementById("loginErrorMsg");
-        const btn = e.target.querySelector('button[type="submit"]');
-        const originalLabel = btn ? btn.textContent : "";
-        const u = document.getElementById("adminUser").value.trim();
-        const p = document.getElementById("adminPass").value;
-
-        errEl.style.display = "none";
-        if (btn) {
-          btn.disabled = true;
-          btn.textContent = "در حال ورود...";
-        }
-
-        try {
-          const data = await cmsRequest("/api/login", { method: "POST", body: { username: u, password: p } });
-          sessionStorage.setItem(SESSION_KEY_TOKEN, data.token);
-          sessionStorage.setItem(
-            SESSION_KEY_ADMIN,
-            JSON.stringify({ auth: true, expiresAt: Date.now() + (data.expiresInMs || 2 * 60 * 60 * 1000) })
-          );
-          document.getElementById("adminLoginForm").reset();
-          errEl.style.display = "none";
-          updateAdminUI();
-          closeModal("adminLoginModal");
-          openSeoStudio();
-        } catch (err) {
-          const d = err.data || {};
-          if (d.error === "locked") {
-            errEl.textContent = "به دلیل تلاش‌های ناموفق، ورود به مدت " + Math.ceil((d.seconds || 0) / 60) + " دقیقه قفل است.";
-          } else if (d.error === "bad_credentials") {
-            errEl.textContent = "نام کاربری یا رمز عبور اشتباه است (" + (d.attemptsLeft || 0) + " تلاش باقی مانده).";
-          } else {
-            errEl.textContent = "ورود انجام نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.";
-          }
-          errEl.style.display = "block";
-        } finally {
-          if (btn) {
-            btn.disabled = false;
-            btn.textContent = originalLabel;
-          }
-        }
-      });
-
-      // Change Admin Username & Password Form (saved on the server, works on every device)
-      document.getElementById("changePassForm").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        if (!isAdminAuthenticated()) return;
-        const newUser = document.getElementById("newAdminUser").value.trim();
-        const p1 = document.getElementById("newAdminPass").value;
-        const p2 = document.getElementById("confirmAdminPass").value;
-        const msgEl = document.getElementById("passChangeMsg");
-        const showError = (text) => {
-          msgEl.style.color = "#DC2626";
-          msgEl.textContent = text;
-          msgEl.style.display = "block";
-        };
-        if (newUser.length < 3) return showError("نام کاربری باید حداقل ۳ کاراکتر باشد.");
-        if (p1.length < 12) return showError("رمز عبور باید حداقل ۱۲ کاراکتر باشد.");
-        if (!/[A-Za-z]/.test(p1) || !/[0-9]/.test(p1)) return showError("رمز عبور باید ترکیبی از حرف و رقم باشد.");
-        if (p1 !== p2) return showError("رمز عبور جدید و تکرار آن یکسان نیستند.");
-        try {
-          const data = await cmsRequest("/api/credential", { method: "POST", body: { username: newUser, password: p1 } });
-          sessionStorage.setItem(SESSION_KEY_TOKEN, data.token);
-          sessionStorage.setItem(
-            SESSION_KEY_ADMIN,
-            JSON.stringify({ auth: true, expiresAt: Date.now() + 2 * 60 * 60 * 1000 })
-          );
-          document.getElementById("changePassForm").reset();
-          msgEl.style.color = "#166534";
-          msgEl.textContent = "✓ نام کاربری (" + newUser + ") و رمز عبور روی سرور ذخیره شد و از هر دستگاهی کار می‌کند.";
-          msgEl.style.display = "block";
-        } catch (err) {
-          const d = err.data || {};
-          showError(d.message || "تغییر نام کاربری و رمز انجام نشد. دوباره تلاش کنید.");
-        }
       });
 
       // Preset Gallery Image Select
@@ -3165,13 +2919,6 @@
       // Publish or Update SEO Article Form (commits to GitHub, site updates automatically)
       document.getElementById("seoArticleForm").addEventListener("submit", async (e) => {
         e.preventDefault();
-        if (!isAdminAuthenticated()) {
-          alert("نشست مدیریت منقضی شده است. لطفاً مجدداً وارد شوید.");
-          logoutAdmin();
-          openModal("adminLoginModal");
-          return;
-        }
-
         const editId = document.getElementById("editingArticleId").value.trim();
         const title = document.getElementById("artTitle").value.trim();
         const slugRaw = document.getElementById("artSlug").value.trim();
@@ -3204,33 +2951,19 @@
 
         const btn = document.getElementById("publishSubmitBtn");
         btn.disabled = true;
-        btn.textContent = "در حال انتشار در سایت...";
+        btn.textContent = "در حال ذخیره...";
 
-        try {
-          await cmsRequest("/api/publish", { method: "POST", body: { article: articlePayload } });
-          articles = nextArticles;
-          saveArticles();
-          renderArticles();
-          btn.textContent = "در حال ساخت صفحهٔ مقاله...";
-          await syncArticlePages();
-          btn.textContent = "✓ در سایت منتشر شد";
-          setTimeout(() => {
-            resetArticleForm();
-            btn.disabled = false;
-            btn.textContent = "انتشار فوری مقاله در سایت";
-            closeModal("seoStudioModal");
-            document.getElementById("articles").scrollIntoView({ behavior: "smooth" });
-          }, 1200);
-        } catch (err) {
-          const d = err.data || {};
-          const detail = d.message || d.error || err.message || "خطای نامشخص";
-          alert("انتشار در سایت انجام نشد: " + detail + "\n\nمقاله در همین مرورگر ذخیره شد. اتصال را بررسی کن و دوباره تلاش کن.");
-          articles = nextArticles;
-          saveArticles();
-          renderArticles();
+        articles = nextArticles;
+        saveArticles();
+        renderArticles();
+        btn.textContent = "✓ مقاله ذخیره شد";
+        setTimeout(() => {
+          resetArticleForm();
           btn.disabled = false;
-          btn.textContent = "انتشار فوری مقاله در سایت";
-        }
+          btn.textContent = "ذخیره مقاله در این مرورگر";
+          closeModal("seoStudioModal");
+          document.getElementById("articles").scrollIntoView({ behavior: "smooth" });
+        }, 1200);
       });
 
       // IntersectionObserver for Scroll Reveal & Animated Counters
