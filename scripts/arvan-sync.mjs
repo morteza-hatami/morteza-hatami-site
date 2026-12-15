@@ -90,6 +90,56 @@ function sign(key, body, type) {
   };
 }
 
+// CORS لازم است تا پنل ادمین بتواند مستقیم از مرورگر در باکت آپلود کند.
+async function setBucketCors() {
+  const xml = '<?xml version="1.0" encoding="UTF-8"?><CORSConfiguration><CORSRule><AllowedOrigin>*</AllowedOrigin><AllowedMethod>GET</AllowedMethod><AllowedMethod>HEAD</AllowedMethod><AllowedMethod>PUT</AllowedMethod><AllowedHeader>*</AllowedHeader><ExposeHeader>ETag</ExposeHeader><MaxAgeSeconds>3600</MaxAgeSeconds></CORSRule></CORSConfiguration>';
+  const body = Buffer.from(xml, "utf8");
+  const now = new Date();
+  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
+  const date = amzDate.slice(0, 8);
+  const payloadHash = sha256(body);
+  const canonicalUri = "/" + BUCKET;
+  const signedHeaders = "content-type;host;x-amz-content-sha256;x-amz-date";
+  const canonicalHeaders =
+    "content-type:application/xml\n" +
+    `host:${HOST}\n` +
+    `x-amz-content-sha256:${payloadHash}\n` +
+    `x-amz-date:${amzDate}\n`;
+  const canonicalRequest = [
+    "PUT",
+    canonicalUri,
+    "cors=",
+    canonicalHeaders,
+    signedHeaders,
+    payloadHash,
+  ].join("\n");
+  const scope = `${date}/${REGION}/s3/aws4_request`;
+  const stringToSign = ["AWS4-HMAC-SHA256", amzDate, scope, sha256(canonicalRequest)].join("\n");
+  let k = hmac("AWS4" + SECRET, date);
+  k = hmac(k, REGION);
+  k = hmac(k, "s3");
+  k = hmac(k, "aws4_request");
+  const signature = createHmac("sha256", k).update(stringToSign).digest("hex");
+  const auth = `AWS4-HMAC-SHA256 Credential=${ACCESS}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
+  const res = await fetch(`https://${HOST}/${BUCKET}?cors=`, {
+    method: "PUT",
+    headers: {
+      Authorization: auth,
+      "content-type": "application/xml",
+      "x-amz-content-sha256": payloadHash,
+      "x-amz-date": amzDate,
+    },
+    body,
+  });
+  if (res.ok) console.log("bucket CORS updated");
+  else console.log(`bucket CORS failed: ${res.status} ${(await res.text()).slice(0, 200)}`);
+}
+try {
+  await setBucketCors();
+} catch (e) {
+  console.log("bucket CORS error: " + e.message);
+}
+
 const files = walk(ROOT);
 let ok = 0;
 const failed = [];

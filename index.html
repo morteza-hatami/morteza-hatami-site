@@ -1771,6 +1771,17 @@
         </div>
       </div>
 
+      <!-- انتشار مستقیم روی باکت آروان (کلیدها فقط در همین مرورگر می‌مانند) -->
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; background:#EFE9DF; border:1px solid var(--border-soft); border-radius:12px; padding:10px 12px; margin-bottom:16px;">
+        <span style="font-size:0.8rem; font-weight:800; color:var(--forest-dark);">انتشار مستقیم روی آروان:</span>
+        <input type="text" id="arvanAk" class="form-control" placeholder="Access Key" dir="ltr" autocomplete="off" spellcheck="false" style="max-width:190px; padding:6px 10px; font-size:0.76rem;" />
+        <input type="password" id="arvanSk" class="form-control" placeholder="Secret Key" dir="ltr" autocomplete="off" spellcheck="false" style="max-width:190px; padding:6px 10px; font-size:0.76rem;" />
+        <button type="button" id="arvanPublishBtn" onclick="publishSiteToArvan()" class="btn-forest" style="padding:7px 14px; font-size:0.8rem;">
+          🚀 انتشار در سایت
+        </button>
+        <span id="arvanPublishMsg" style="font-size:0.76rem; color:var(--text-muted);"></span>
+      </div>
+
       <!-- Publish / Edit Article Form -->
       <form id="seoArticleForm">
         <input type="hidden" id="editingArticleId" value="" />
@@ -2631,19 +2642,25 @@
       URL.revokeObjectURL(url);
     }
 
-    // Export standalone HTML backup with the current articles
-    function exportSelfContainedHtml() {
-      if (!isAdminAuthenticated()) return;
+    function buildSiteHtml(list) {
+      const source = list || articles;
       const clone = document.documentElement.cloneNode(true);
       clone.querySelectorAll(".modal-backdrop").forEach((el) => el.classList.remove("open"));
       clone.querySelectorAll(".admin-floating-bar").forEach((el) => el.classList.remove("active"));
       const quickBtn = clone.querySelector("#quickAddSeoArticleBtn");
       if (quickBtn) quickBtn.setAttribute("style", "display:none");
+      // کلیدهای آروان هرگز داخل فایل ذخیره نمی‌شوند
+      clone.querySelectorAll("#arvanAk, #arvanSk").forEach((el) => el.removeAttribute("value"));
       const rawHtml = "<!DOCTYPE html>\n" + clone.outerHTML;
-      const serializedArticles = JSON.stringify(articles, null, 2);
-      const updatedHtml = rawHtml
+      const serializedArticles = JSON.stringify(source, null, 2);
+      return rawHtml
         .replace(/const DEFAULT_ARTICLES = \[[\s\S]*?\];/, `const DEFAULT_ARTICLES = ${serializedArticles};`);
-      const blob = new Blob([updatedHtml], { type: "text/html;charset=utf-8" });
+    }
+
+    // Export standalone HTML backup with the current articles
+    function exportSelfContainedHtml() {
+      if (!isAdminAuthenticated()) return;
+      const blob = new Blob([buildSiteHtml()], { type: "text/html;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -2681,12 +2698,13 @@
       return out.join("\n");
     }
 
-    function articlePageHtml(art) {
+    function articlePageHtml(art, list) {
+      const source = list || articles;
       const slug = articlePageSlug(art);
       const url = SITE_BASE_URL + "/articles/" + slug + ".html";
       const title = art.title + " | مرتضی حاتمی";
       const image = /^images\//.test(String(art.image || "")) ? SITE_BASE_URL + "/" + art.image : "";
-      const related = articles
+      const related = source
         .filter((item) => item.id !== art.id)
         .slice(0, 3)
         .map((item) => '<li><a href="' + SITE_BASE_URL + "/articles/" + articlePageSlug(item) + '.html">' + escapeHtml(item.title) + "</a></li>")
@@ -2794,24 +2812,167 @@
       downloadFile("articles/" + articlePageSlug(art) + ".html", articlePageHtml(art));
     }
 
-    function exportSitemap() {
-      if (!isAdminAuthenticated()) return;
+    function buildSitemapXml(list) {
+      const source = list || articles;
       const urls = [
         '  <url><loc>' + SITE_BASE_URL + '/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>',
         '  <url><loc>' + SITE_BASE_URL + '/articles.html</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>'
       ];
-      sortedArticles().forEach((art) => {
+      source.slice().sort((a, b) => (Number(b.publishedAt) || 0) - (Number(a.publishedAt) || 0)).forEach((art) => {
         urls.push(
           '  <url><loc>' + SITE_BASE_URL + "/articles/" + articlePageSlug(art) + ".html</loc><lastmod>" +
             new Date(Number(art.publishedAt) || Date.now()).toISOString().slice(0, 10) +
             "</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>"
         );
       });
-      downloadFile(
-        "sitemap.xml",
-        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls.join("\n") + "\n</urlset>\n",
-        "application/xml;charset=utf-8"
-      );
+      return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls.join("\n") + "\n</urlset>\n";
+    }
+
+    function exportSitemap() {
+      if (!isAdminAuthenticated()) return;
+      downloadFile("sitemap.xml", buildSitemapXml(), "application/xml;charset=utf-8");
+    }
+
+    // ---------- انتشار مستقیم روی باکت آروان از همین مرورگر (بدون سرور و بدون ورکر) ----------
+    const ARVAN_PUBLISH_KEY = "mh_arvan_publish_v1";
+    const ARVAN_BUCKET = "mortezahatami-site";
+    const ARVAN_REGION = "ir-central1";
+    const ARVAN_S3_HOST = "s3.ir-central1.arvanstorage.ir";
+    const PUBLISH_TYPES = {
+      ".html": "text/html; charset=utf-8",
+      ".json": "application/json; charset=utf-8",
+      ".xml": "application/xml; charset=utf-8",
+      ".jpg": "image/jpeg",
+      ".jpeg": "image/jpeg",
+      ".png": "image/png",
+      ".webp": "image/webp"
+    };
+    const pubEnc = new TextEncoder();
+
+    function pubHex(bytes) {
+      return Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+    async function pubSha256(data) {
+      const buf = typeof data === "string" ? pubEnc.encode(data) : data;
+      return pubHex(new Uint8Array(await crypto.subtle.digest("SHA-256", buf)));
+    }
+    async function pubHmac(key, str) {
+      const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      return new Uint8Array(await crypto.subtle.sign("HMAC", k, pubEnc.encode(str)));
+    }
+    async function pubSigningKey(secret, date) {
+      let k = await pubHmac(pubEnc.encode("AWS4" + secret), date);
+      k = await pubHmac(k, ARVAN_REGION);
+      k = await pubHmac(k, "s3");
+      return await pubHmac(k, "aws4_request");
+    }
+    async function arvanPut(key, body, type, ak, sk) {
+      const amzDate = new Date().toISOString().replace(/[:-]|\.\d{3}/g, "");
+      const date = amzDate.slice(0, 8);
+      const payload = typeof body === "string" ? pubEnc.encode(body) : body;
+      const payloadHash = await pubSha256(payload);
+      const encodedKey = [ARVAN_BUCKET, ...key.split("/")].map(encodeURIComponent).join("/");
+      const canonicalUri = "/" + encodedKey;
+      const signedHeaders = "content-type;host;x-amz-content-sha256;x-amz-date";
+      const canonicalHeaders =
+        "content-type:" + type + "\n" +
+        "host:" + ARVAN_S3_HOST + "\n" +
+        "x-amz-content-sha256:" + payloadHash + "\n" +
+        "x-amz-date:" + amzDate + "\n";
+      const canonicalRequest = ["PUT", canonicalUri, "", canonicalHeaders, signedHeaders, payloadHash].join("\n");
+      const scope = date + "/" + ARVAN_REGION + "/s3/aws4_request";
+      const stringToSign = ["AWS4-HMAC-SHA256", amzDate, scope, await pubSha256(canonicalRequest)].join("\n");
+      const signingKey = await pubSigningKey(sk, date);
+      const signature = pubHex(await pubHmac(signingKey, stringToSign));
+      const auth = "AWS4-HMAC-SHA256 Credential=" + ak + "/" + scope + ", SignedHeaders=" + signedHeaders + ", Signature=" + signature;
+      const url = "https://" + ARVAN_S3_HOST + "/" + encodedKey;
+      const res = await fetch(url, {
+        method: "PUT",
+        headers: {
+          Authorization: auth,
+          "content-type": type,
+          "x-amz-content-sha256": payloadHash,
+          "x-amz-date": amzDate,
+          "cache-control": key.indexOf("images/") === 0 ? "public, max-age=31536000, immutable" : "public, max-age=600"
+        },
+        body: payload
+      });
+      if (!res.ok) throw new Error(key + " → " + res.status + " " + (await res.text()).slice(0, 160));
+    }
+    function pubDataUrlToBytes(src) {
+      const m = /^data:image\/(jpeg|png|webp);base64,(.*)$/.exec(src);
+      const bin = atob(m ? m[2] : "");
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+    function showArvanPublishMsg(text, isError) {
+      const el = document.getElementById("arvanPublishMsg");
+      if (!el) return;
+      el.style.color = isError ? "#DC2626" : "#166534";
+      el.textContent = text;
+    }
+    function loadArvanKeys() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(ARVAN_PUBLISH_KEY) || "{}");
+        if (saved.ak) document.getElementById("arvanAk").value = saved.ak;
+        if (saved.sk) document.getElementById("arvanSk").value = saved.sk;
+      } catch (e) {}
+    }
+    async function publishSiteToArvan() {
+      if (!isAdminAuthenticated()) return;
+      const ak = document.getElementById("arvanAk").value.trim();
+      const sk = document.getElementById("arvanSk").value.trim();
+      if (!ak || !sk) {
+        showArvanPublishMsg("اول Access Key و Secret Key باکت آروان را وارد کن.", true);
+        return;
+      }
+      try {
+        localStorage.setItem(ARVAN_PUBLISH_KEY, JSON.stringify({ ak, sk }));
+      } catch (e) {}
+      const btn = document.getElementById("arvanPublishBtn");
+      btn.disabled = true;
+      showArvanPublishMsg("در حال آماده‌سازی فایل‌ها...", false);
+      try {
+        // عکس‌های آپلودشده در مرورگر را به مسیر ثابت در باکت تبدیل کن
+        const uploads = [];
+        const pathByData = {};
+        for (const art of articles) {
+          const src = String(art.image || "");
+          if (!/^data:image\/(jpeg|png|webp);base64,/.test(src)) continue;
+          if (pathByData[src]) continue;
+          const ext = /^data:image\/png/.test(src) ? "png" : /^data:image\/webp/.test(src) ? "webp" : "jpg";
+          const hash = (await pubSha256(src)).slice(0, 10);
+          const path = "images/art-" + hash + "." + ext;
+          pathByData[src] = path;
+          uploads.push({ key: path, bytes: pubDataUrlToBytes(src), type: "image/" + (ext === "jpg" ? "jpeg" : ext) });
+        }
+        const published = articles.map((art) => {
+          const src = String(art.image || "");
+          return pathByData[src] ? { ...art, image: pathByData[src] } : { ...art };
+        });
+        const files = [];
+        uploads.forEach((u) => files.push({ ...u, type: PUBLISH_TYPES["." + u.key.split(".").pop()] || u.type }));
+        files.push({ key: "index.html", body: buildSiteHtml(published) });
+        files.push({ key: "articles.json", body: JSON.stringify(published, null, 2) });
+        files.push({ key: "sitemap.xml", body: buildSitemapXml(published) });
+        published.forEach((art) => {
+          files.push({ key: "articles/" + articlePageSlug(art) + ".html", body: articlePageHtml(art, published) });
+        });
+        let done = 0;
+        for (const f of files) {
+          const ext = "." + (f.key.split(".").pop() || "");
+          const type = f.type || PUBLISH_TYPES[ext] || "application/octet-stream";
+          await arvanPut(f.key, f.bytes || f.body, type, ak, sk);
+          done++;
+          showArvanPublishMsg("در حال انتشار: " + done + " از " + files.length, false);
+        }
+        showArvanPublishMsg("✅ منتشر شد (" + done + " فایل). چند ثانیه بعد سایت را رفرش کن.", false);
+      } catch (err) {
+        showArvanPublishMsg("❌ خطا در انتشار: " + String(err && err.message ? err.message : err), true);
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     // Live SEO Analyzer & Google SERP Preview
@@ -3041,6 +3202,7 @@
         if (requestedArticle) openArticleReader(requestedArticle);
       });
       updateAdminUI();
+      loadArvanKeys();
       loadGallery();
       renderGallerySelect(DEFAULT_ARTICLES[0].image);
       renderUploadedGalleryList();
