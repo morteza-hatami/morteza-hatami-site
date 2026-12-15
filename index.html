@@ -2919,19 +2919,14 @@
         if (saved.sk) document.getElementById("arvanSk").value = saved.sk;
       } catch (e) {}
     }
-    async function publishSiteToArvan() {
-      if (!isAdminAuthenticated()) return;
-      const ak = document.getElementById("arvanAk").value.trim();
-      const sk = document.getElementById("arvanSk").value.trim();
-      if (!ak || !sk) {
-        showArvanPublishMsg("اول Access Key و Secret Key باکت آروان را وارد کن.", true);
-        return;
-      }
+    function savedArvanKeys() {
       try {
-        localStorage.setItem(ARVAN_PUBLISH_KEY, JSON.stringify({ ak, sk }));
+        const saved = JSON.parse(localStorage.getItem(ARVAN_PUBLISH_KEY) || "{}");
+        if (saved && saved.ak && saved.sk) return { ak: String(saved.ak), sk: String(saved.sk) };
       } catch (e) {}
-      const btn = document.getElementById("arvanPublishBtn");
-      btn.disabled = true;
+      return null;
+    }
+    async function publishToArvan(ak, sk) {
       showArvanPublishMsg("در حال آماده‌سازی فایل‌ها...", false);
       try {
         // عکس‌های آپلودشده در مرورگر را به مسیر ثابت در باکت تبدیل کن
@@ -2967,11 +2962,31 @@
           done++;
           showArvanPublishMsg("در حال انتشار: " + done + " از " + files.length, false);
         }
+        return done;
+      } catch (err) {
+        throw err;
+      }
+    }
+    async function publishSiteToArvan() {
+      if (!isAdminAuthenticated()) return;
+      const ak = document.getElementById("arvanAk").value.trim();
+      const sk = document.getElementById("arvanSk").value.trim();
+      if (!ak || !sk) {
+        showArvanPublishMsg("اول Access Key و Secret Key باکت آروان را وارد کن.", true);
+        return;
+      }
+      try {
+        localStorage.setItem(ARVAN_PUBLISH_KEY, JSON.stringify({ ak, sk }));
+      } catch (e) {}
+      const btn = document.getElementById("arvanPublishBtn");
+      if (btn) btn.disabled = true;
+      try {
+        const done = await publishToArvan(ak, sk);
         showArvanPublishMsg("✅ منتشر شد (" + done + " فایل). چند ثانیه بعد سایت را رفرش کن.", false);
       } catch (err) {
         showArvanPublishMsg("❌ خطا در انتشار: " + String(err && err.message ? err.message : err), true);
       } finally {
-        btn.disabled = false;
+        if (btn) btn.disabled = false;
       }
     }
 
@@ -3305,14 +3320,29 @@
         articles = nextArticles;
         saveArticles();
         renderArticles();
-        btn.textContent = "✓ مقاله ذخیره شد";
+
+        // انتشار خودکار روی باکت آروان (اگر کلیدها یک بار ذخیره شده باشند)
+        const keys = savedArvanKeys();
+        if (keys) {
+          btn.textContent = "در حال انتشار روی سایت...";
+          try {
+            const done = await publishToArvan(keys.ak, keys.sk);
+            showArvanPublishMsg("✅ مقاله روی سایت منتشر شد (" + done + " فایل).", false);
+            btn.textContent = "✓ مقاله روی سایت منتشر شد";
+          } catch (err) {
+            showArvanPublishMsg("❌ خطا در انتشار: " + String(err && err.message ? err.message : err), true);
+            btn.textContent = "✓ مقاله ذخیره شد (انتشار ناموفق)";
+          }
+        } else {
+          btn.textContent = "✓ مقاله ذخیره شد";
+        }
         setTimeout(() => {
           resetArticleForm();
           btn.disabled = false;
           btn.textContent = "ذخیره مقاله در این مرورگر";
           closeModal("seoStudioModal");
           document.getElementById("articles").scrollIntoView({ behavior: "smooth" });
-        }, 1200);
+        }, 1500);
       });
 
       // IntersectionObserver for Scroll Reveal & Animated Counters
